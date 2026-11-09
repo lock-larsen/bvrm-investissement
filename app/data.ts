@@ -1,3 +1,83 @@
-export const raw=[['SNTS','Sonatel','Télécommunications','Sénégal',24500,1.24],['ORAC','Orange Côte d’Ivoire','Télécommunications','Côte d’Ivoire',14950,0.67],['SGBC','Société Générale CI','Finance','Côte d’Ivoire',27800,2.02],['ETIT','Ecobank Transnational','Finance','Togo',23,-4.17],['SLBC','Solibra','Consommation','Côte d’Ivoire',24500,0.82],['BOAB','Bank of Africa Bénin','Finance','Bénin',6200,1.64],['BOABF','Bank of Africa Burkina','Finance','Burkina Faso',4050,-1.22],['BOAC','Bank of Africa CI','Finance','Côte d’Ivoire',7250,0.69],['BOAM','Bank of Africa Mali','Finance','Mali',3400,-0.73],['BOAN','Bank of Africa Niger','Finance','Niger',2700,0.37],['BOAS','Bank of Africa Sénégal','Finance','Sénégal',4200,1.2],['BICC','BICI Côte d’Ivoire','Finance','Côte d’Ivoire',12800,0.39],['BICB','BIIC Bénin','Finance','Bénin',5100,-0.2],['BNBC','Bernabé CI','Industrie','Côte d’Ivoire',1550,1.3],['CABC','SICABLE','Industrie','Côte d’Ivoire',1250,-1.57],['CBIBF','Coris Bank International','Finance','Burkina Faso',10400,0.48],['CFAC','CFAO Motors CI','Consommation','Côte d’Ivoire',1250,0.8],['CIEC','CIE','Services publics','Côte d’Ivoire',2250,1.12],['ECOC','Ecobank CI','Finance','Côte d’Ivoire',11700,0.86],['FTSC','Filtisac','Industrie','Côte d’Ivoire',1800,-0.55],['LNBB','Loterie Nationale Bénin','Consommation','Bénin',4050,0.5],['NEIC','NEI-CEDA','Consommation','Côte d’Ivoire',640,-0.77],['NSBC','NSIA Banque CI','Finance','Côte d’Ivoire',8500,1.19],['NTLC','Nestlé CI','Consommation','Côte d’Ivoire',7800,-1.27],['ONTBF','Onatel','Télécommunications','Burkina Faso',2400,0.42],['PALC','Palm CI','Agriculture','Côte d’Ivoire',6600,1.54],['PRSC','Tractafric Motors','Consommation','Côte d’Ivoire',3600,-0.69],['SAFC','SAFCA','Finance','Côte d’Ivoire',950,0.53],['SCRC','Sucrivoire','Agriculture','Côte d’Ivoire',700,-1.41],['SDCC','SODE CI','Services publics','Côte d’Ivoire',5400,0.93],['SDSC','Africa Global Logistics','Industrie','Côte d’Ivoire',1400,0.36],['SEMC','Crown SIEM','Industrie','Côte d’Ivoire',720,0.7],['SHEC','Vivo Energy CI','Énergie','Côte d’Ivoire',1200,-0.83],['SIBC','Société Ivoirienne de Banque','Finance','Côte d’Ivoire',6200,1.14],['SICC','SICOR','Agriculture','Côte d’Ivoire',3200,-0.62],['SIVC','Air Liquide CI','Industrie','Côte d’Ivoire',650,0.78],['SMBC','SMB','Énergie','Côte d’Ivoire',10300,0.98],['SOGC','SOGB','Agriculture','Côte d’Ivoire',4900,1.03],['SPHC','SAPH','Agriculture','Côte d’Ivoire',4800,-0.52],['STAC','SETAO','Industrie','Côte d’Ivoire',880,0.57],['STBC','SITAB','Consommation','Côte d’Ivoire',7600,0.66],['SVOC','MOVIS','Industrie','Côte d’Ivoire',2500,-0.4],['TTLC','TotalEnergies CI','Énergie','Côte d’Ivoire',2600,1.17],['TTLS','TotalEnergies Sénégal','Énergie','Sénégal',2750,-0.9],['UNLC','Unilever CI','Consommation','Côte d’Ivoire',6200,0.81],['UNXC','Uniwax','Consommation','Côte d’Ivoire',550,-1.79],['ABJC','Servair Abidjan','Industrie','Côte d’Ivoire',1500,0.33],['SEMS','EVIOSYS Sénégal','Industrie','Sénégal',700,0.76]];
-export const stocks=raw.map((r,i)=>({code:String(r[0]),name:String(r[1]),sector:String(r[2]),country:String(r[3]),price:Number(r[4]),change:Number(r[5]),id:i}));
-export const fmt=(n:number)=>n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+export const sessionDate = '6 novembre 2026';
+export const indices = [
+  { code: 'COMPOSITE', name: 'BRVM COMPOSITE', price: 520.74, change: 0.10 },
+  { code: 'BRVM30', name: 'BRVM 30', price: 251.79, change: 0.07 },
+  { code: 'PRESTIGE', name: 'BRVM PRESTIGE', price: 194.71, change: 0.43 },
+];
+
+export const stocks = [
+  {"code":"SNTS","name":"Sonatel Sénégal","sector":"Télécommunications","country":"Sénégal","price":4000,"change":-1.23},
+  {"code":"ORAC","name":"Orange CI","sector":"Télécommunications","country":"Côte d’Ivoire","price":21100,"change":-0.47},
+  {"code":"SGBC","name":"Société Générale CI","sector":"Finance","country":"Côte d’Ivoire","price":39200,"change":0.75},
+  {"code":"ETIT","name":"Ecobank Transnational TG","sector":"Finance","country":"Togo","price":60,"change":1.69},
+  {"code":"SLBC","name":"Solibra CI","sector":"Consommation","country":"Côte d’Ivoire","price":39100,"change":0.05},
+  {"code":"BOAB","name":"BOA Bénin","sector":"Finance","country":"Bénin","price":9495,"change":-1},
+  {"code":"BOABF","name":"BOA Burkina Faso","sector":"Finance","country":"Burkina Faso","price":8000,"change":-0.5},
+  {"code":"BOAC","name":"BOA Côte d’Ivoire","sector":"Finance","country":"Côte d’Ivoire","price":11960,"change":0.29},
+  {"code":"BOAM","name":"BOA Mali","sector":"Finance","country":"Mali","price":5890,"change":0},
+  {"code":"BOAN","name":"BOA Niger","sector":"Finance","country":"Niger","price":5000,"change":0},
+  {"code":"BOAS","name":"BOA Sénégal","sector":"Finance","country":"Sénégal","price":8380,"change":-0.36},
+  {"code":"BICC","name":"BICI CI","sector":"Finance","country":"Côte d’Ivoire","price":31995,"change":0.02},
+  {"code":"BICB","name":"BIIC Bénin","sector":"Finance","country":"Bénin","price":8100,"change":0},
+  {"code":"BNBC","name":"Bernabé CI","sector":"Industrie","country":"Côte d’Ivoire","price":1905,"change":-3.81},
+  {"code":"CABC","name":"Sicable CI","sector":"Industrie","country":"Côte d’Ivoire","price":2750,"change":4.1},
+  {"code":"CBIBF","name":"Coris Bank BF","sector":"Finance","country":"Burkina Faso","price":32570,"change":0},
+  {"code":"CFAC","name":"CFAO Motors CI","sector":"Consommation","country":"Côte d’Ivoire","price":1260,"change":0.4},
+  {"code":"CIEC","name":"CIE CI","sector":"Services publics","country":"Côte d’Ivoire","price":5200,"change":-1.89},
+  {"code":"ECOC","name":"Ecobank CI","sector":"Finance","country":"Côte d’Ivoire","price":16100,"change":3.45},
+  {"code":"FTSC","name":"Filtisac CI","sector":"Industrie","country":"Côte d’Ivoire","price":1715,"change":2.08},
+  {"code":"LNBB","name":"Loterie Nationale Bénin","sector":"Consommation","country":"Bénin","price":3935,"change":3.96},
+  {"code":"NEIC","name":"NEI-CEDA CI","sector":"Consommation","country":"Côte d’Ivoire","price":1850,"change":0.82},
+  {"code":"NSBC","name":"NSIA Banque CI","sector":"Finance","country":"Côte d’Ivoire","price":17545,"change":-0.23},
+  {"code":"NTLC","name":"Nestlé CI","sector":"Consommation","country":"Côte d’Ivoire","price":13100,"change":0.38},
+  {"code":"ONTBF","name":"Onatel BF","sector":"Télécommunications","country":"Burkina Faso","price":2990,"change":1.34},
+  {"code":"PALC","name":"Palm CI","sector":"Agriculture","country":"Côte d’Ivoire","price":8000,"change":7.31},
+  {"code":"PRSC","name":"Tractafric Motors CI","sector":"Consommation","country":"Côte d’Ivoire","price":3650,"change":-0.96},
+  {"code":"SAFC","name":"Safca CI","sector":"Finance","country":"Côte d’Ivoire","price":3700,"change":-1.32},
+  {"code":"SCRC","name":"Sucrivoire CI","sector":"Agriculture","country":"Côte d’Ivoire","price":1720,"change":-7.03},
+  {"code":"SDCC","name":"Sode CI","sector":"Services publics","country":"Côte d’Ivoire","price":12500,"change":1.75},
+  {"code":"SDSC","name":"Africa Global Logistics CI","sector":"Industrie","country":"Côte d’Ivoire","price":2930,"change":4.64},
+  {"code":"SEMC","name":"Sonoco Metal Packaging","sector":"Industrie","country":"Côte d’Ivoire","price":1495,"change":0},
+  {"code":"SHEC","name":"Vivo Energy CI","sector":"Énergie","country":"Côte d’Ivoire","price":2200,"change":3.77},
+  {"code":"SIBC","name":"SIB CI","sector":"Finance","country":"Côte d’Ivoire","price":8875,"change":1.09},
+  {"code":"SICC","name":"Sicor CI","sector":"Agriculture","country":"Côte d’Ivoire","price":8400,"change":0},
+  {"code":"SIVC","name":"Erium CI","sector":"Industrie","country":"Côte d’Ivoire","price":1700,"change":-0.59},
+  {"code":"SMBC","name":"SMB CI","sector":"Énergie","country":"Côte d’Ivoire","price":17900,"change":0.03},
+  {"code":"SOGC","name":"Sogb CI","sector":"Agriculture","country":"Côte d’Ivoire","price":7700,"change":-0.65},
+  {"code":"SPHC","name":"Saph CI","sector":"Agriculture","country":"Côte d’Ivoire","price":8000,"change":0},
+  {"code":"STAC","name":"Setao CI","sector":"Industrie","country":"Côte d’Ivoire","price":1950,"change":5.41},
+  {"code":"STBC","name":"Sitab CI","sector":"Consommation","country":"Côte d’Ivoire","price":21150,"change":0.21},
+  {"code":"TTLC","name":"TotalEnergies CI","sector":"Énergie","country":"Côte d’Ivoire","price":3005,"change":1.16},
+  {"code":"TTLS","name":"TotalEnergies Sénégal","sector":"Énergie","country":"Sénégal","price":3700,"change":0},
+  {"code":"UNLC","name":"Unilever CI","sector":"Consommation","country":"Côte d’Ivoire","price":47500,"change":0},
+  {"code":"UNXC","name":"Uniwax CI","sector":"Consommation","country":"Côte d’Ivoire","price":2015,"change":0.25},
+  {"code":"ABJC","name":"Servair Abidjan","sector":"Industrie","country":"Côte d’Ivoire","price":3395,"change":0.15},
+  {"code":"BBGC","name":"Bridge Bank Group CI","sector":"Finance","country":"Côte d’Ivoire","price":9600,"change":-0.52},
+  {"code":"ORGT","name":"Oragroup TG","sector":"Finance","country":"Togo","price":2675,"change":1.73},
+].map((stock,id)=>({...stock,id}));
+
+export const bonds = [
+  {"code":"BABS.O1","name":"GSS BAOBAB 6,80 % 2024-2029","price":9800,"coupon":6.8,"maturity":"2029"},
+  {"code":"BIDC.O4","name":"BIDC-EBID 6,10 % 2017-2027","price":1250,"coupon":6.1,"maturity":"juin 2027"},
+  {"code":"BIDC.O6","name":"BIDC-EBID 6,50 % 2021-2028","price":4300,"coupon":6.5,"maturity":"2028"},
+  {"code":"BIDC.O7","name":"BIDC-EBID 5,90 % 2022-2029","price":5940,"coupon":5.9,"maturity":"2029"},
+  {"code":"BIDC.O8","name":"BIDC-EBID GSS BOND 6,50 % 2024-2031","price":10000,"coupon":6.5,"maturity":"2031"},
+  {"code":"CRRH.O10","name":"CRRH-UEMOA 6,10 % 2022-2037","price":10000,"coupon":6.1,"maturity":"2037"},
+  {"code":"CRRH.O11","name":"SOCIAL BOND CRRH-UEMOA 6,00 % 2025-2040","price":10000,"coupon":6,"maturity":"2040"},
+  {"code":"CRRH.O6","name":"CRRH-UEMOA 5,85 % 2016-2026","price":9800,"coupon":5.85,"maturity":"janv. 2027"},
+  {"code":"CRRH.O7","name":"CRRH-UEMOA 5,95 % 2017-2029","price":2900,"coupon":5.95,"maturity":"2029"},
+  {"code":"CRRH.O8","name":"CRRH-UEMOA 5,95 % 2018-2030","price":3713,"coupon":5.95,"maturity":"2030"},
+  {"code":"CRRH.O9","name":"CRRH-UEMOA 6,05 % 2018-2033","price":5000,"coupon":6.05,"maturity":"2033"},
+  {"code":"ECOC.O1","name":"GENDER BOND ECOBANK CI 6,50 % 2024-2029","price":10000,"coupon":6.5,"maturity":"mars 2029"},
+  {"code":"EOM.O10","name":"État du Mali 6,20 % 2022-2029","price":10000,"coupon":6.2,"maturity":"déc. 2029"},
+  {"code":"EOM.O11","name":"État du Mali 6,40 % 2023-2030","price":10000,"coupon":6.4,"maturity":"avr. 2030"},
+  {"code":"EOM.O12","name":"État du Mali 6,50 % 2023-2030","price":10000,"coupon":6.5,"maturity":"juil. 2030"},
+  {"code":"EOM.O13","name":"État du Mali 6,50 % 2024-2034","price":10000,"coupon":6.5,"maturity":"avr. 2034"},
+  {"code":"EOM.O14","name":"État du Mali 3,00 % 2024-2031","price":10000,"coupon":3,"maturity":"août 2031"},
+  {"code":"EOM.O15","name":"État du Mali 6,55 % 2024-2031","price":10000,"coupon":6.55,"maturity":"oct. 2031"},
+  {"code":"EOM.O16","name":"État du Mali 6,35 % 2024-2029","price":10000,"coupon":6.35,"maturity":"oct. 2029"},
+];
+
+export const fmt = (n:number)=>n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+export const percent = (n:number)=>n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
+export const variation = (n:number)=>n>0?'↑ +'+percent(n):n<0?'↓ '+percent(n):percent(n);

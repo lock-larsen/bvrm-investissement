@@ -28,3 +28,13 @@
 .count-number>.count-number-size,.count-number>.count-number-value{grid-area:1/1;font:inherit;color:inherit;letter-spacing:inherit}
 .count-number>.count-number-size{visibility:hidden;pointer-events:none}
 @media print{.count-number>.count-number-size{visibility:visible}.count-number>.count-number-value{visibility:hidden}}
+
+/* Closing snapshot */
+.closing{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.closing-label{grid-column:1/-1}
+.closing .closing-stat{display:block}
+.closing-stat b>.closing-change{display:inline-block;color:inherit;animation:closing-pulse 3s ease-in-out infinite}
+.ticker-group .flat{color:inherit}
+@keyframes closing-pulse{0%,100%{transform:scale(1)}16%{transform:scale(1.08)}32%{transform:scale(1)}}
+@media(max-width:760px){.closing{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.closing-stat b>.closing-change{animation:none}}
