@@ -1,0 +1,57 @@
+# Journal de reprise de l’intégration Neon
+
+## 01 — Audit du dépôt restauré et des services
+
+**Description.** La version restaurée contient des vues publiques et un espace simulé en mémoire. L’inscription affiche une première étape avec nom complet, e-mail, pays, type de pièce, fichier et accord. Il n’y a pas de page de connexion dans ce commit. Les anciens fichiers d’exemple contenaient des identifiants : les exemples actuels doivent rester vides et la configuration réelle rester hors Git.
+
+**Comment ça marche ?** La mise en page et les champs existants de l’étape 1 restent identiques. L’étape 2 complète la sécurité du compte. PostgreSQL enregistre les champs de l’interface, Neon Auth l’identité et le mot de passe, et les buckets privés le contenu des fichiers.
+
+**Vérifications.** 1. Projet existant à Francfort et schéma existant recensés. 2. Neon Auth confirme le code obligatoire à l’inscription et la révocation des sessions après réinitialisation. 3. Sept buckets privés et fonction de relevé déjà déployée, aucune recréation de ces ressources.
+
+## 02 — Données d’inscription et type de compte
+
+**Description.** Les deux migrations initiales existaient déjà sur Neon. La troisième conserve les profils existants et les renomme `bvrm.users`. Elle ajoute l’e-mail issu de la session vérifiée, le type de pièce, la référence du fichier privé et la date de fin du parcours. Le pays reste un code associé aux libellés existants. L’accord est versionné dans `bvrm.consent`. Les comptes créés sur le site sont `standard` ; le type `admin` est réservé, sans interface ni droit administrateur côté site.
+
+**Comment ça marche ?** Le fichier est associé au même compte et au même type de document par une clé étrangère. Le compte est finalisé avec le consentement et la soumission du dossier dans la même transaction.
+
+**Vérifications.** Sur la branche d’intégration : 1. Création avec le rôle par défaut et tentative de promotion refusée. 2. Mauvais type de pièce refusé ; bonne pièce, consentement et dossier confirmés. 3. Lecture et réutilisation de la pièce par un autre compte refusées. Les données de test ont été annulées. Migration appliquée sur `main` après ces trois contrôles.
+
+## 03 — Création du compte sans changement du formulaire d’identité
+
+**Description.** Le site conserve la grille, le panneau, les textes, les champs, les choix et les classes de la première étape. L’étape de sécurité reprend le même panneau. Le code est envoyé et vérifié par Neon Auth ; Next.js transmet la pièce au bucket privé seulement après authentification et vérification de l’adresse.
+
+**Comment ça marche ?** Remplir « Votre identité », choisir un mot de passe, saisir le code reçu, puis attendre la confirmation « Compte créé ». Si le dépôt échoue, le compte vérifié peut reprendre son inscription et sélectionner de nouveau la pièce. Les fichiers et mots de passe temporaires ne sont pas placés dans le stockage du navigateur.
+
+**Vérifications.** 1. Aucune modification CSS ; les champs, libellés et classes du premier écran ont été contrôlés sur la version compilée. 2. Inscription d’une identité fictive sur la branche de test ; Neon a refusé la connexion avant vérification et Next.js a refusé l’envoi de fichier anonyme. 3. Écriture S3 d’un fichier factice, refus de lecture anonyme et avec le jeton d’écriture, puis retrait de la pièce de test. La réception et l’utilisation d’un code dans le navigateur restent à confirmer avec une boîte contrôlée.
+
+## 04 — Connexion et profil
+
+**Description.** L’écran de connexion utilise la grille et le panneau existants. La page investisseur et chacune de ses API contrôlent la session vérifiée et l’inscription terminée. Le profil modifie le nom, le téléphone et le pays. Neon Auth conserve l’adresse de connexion et les mots de passe.
+
+**Comment ça marche ?** Se connecter par e-mail, puis ouvrir le profil. Pour un changement de mot de passe, saisir l’ancien et le nouveau. Pour un oubli, demander un code, le saisir et choisir un nouveau mot de passe. Le changement ferme les autres sessions ; la réinitialisation ferme les sessions existantes.
+
+**Vérifications.** Accès direct à la page et aux trois API refusé sans session ; compte fictif non vérifié refusé par Neon ; mode OTP et révocation relus dans la configuration Neon. La connexion positive, la modification du mot de passe et la révocation effective après réinitialisation attendent l’essai avec une adresse contrôlée.
+
+## 05 — Activités de l’investisseur
+
+**Description.** Portefeuille, ordres, réservations, annulations, demandes de dépôt/retrait/attestation, justificatifs, assistance et export CSV. PostgreSQL fournit les prix illustratifs et calcule les frais. Les ordres à cours limité restent en attente. La Neon Function de Francfort génère le CSV après autorisation par Next.js.
+
+**Comment ça marche ?** Passer un ordre ou déposer une demande depuis l’espace privé. Les données restent disponibles au rechargement. Une annulation libère les fonds ou les titres réservés. Les demandes simulées ne déclenchent aucun paiement ou ordre de marché. Un service de revue KYC, les fournisseurs de paiement et les connexions officielles BRVM/SGI sont nécessaires avant usage réel.
+
+**Vérifications.** 1. Sur la branche de test : frais, débit unique lors d’un rejeu et refus de vendre des titres indisponibles. 2. Réservation puis restitution des espèces et des titres, refus de lire ou annuler l’ordre d’un autre compte. 3. Fonction existante vérifiée par HTTPS : refus 401 sans autorisation valide, CSV 200 avec le secret serveur. Les parcours depuis une session vérifiée restent à confirmer.
+
+## 06 — Exécution Next.js et accès aux services
+
+**Description.** Next.js utilise une connexion PostgreSQL native avec TLS vérifié. Les requêtes HTTPS du pilote précédent expiraient depuis le poste de test ; le port PostgreSQL natif répond. Les requêtes de relevé utilisent la pile HTTPS native. Le contexte de chaque investisseur est fixé dans la transaction et disparaît à sa fin. L’ancien verrou npm contenait des entrées sans version ; elles ont été complétées à partir du registre.
+
+**Comment ça marche ?** Lancer Next.js côté serveur avec les paramètres locaux hors Git. Les identifiants applicatifs sont limités aux écritures nécessaires. Le test navigateur isolé utilise `http://localhost:3028/inscription` et le type CNI. Seule une pièce fictive doit être utilisée. Pour la mise en ligne, configurer l’origine HTTPS et un expéditeur dédié dans Neon Auth.
+
+**Vérifications.** 1. Build de production et TypeScript réussis. 2. Vérification npm du verrou (`npm ci --dry-run`) et contrôle de l’absence de secrets dans l’exemple. 3. Connexion native confirmée sur les deux branches : rôle limité, contexte RLS réinitialisé après transaction et 70 cotations sur `main`.
+
+## 07 — Invalidation des anciens accès
+
+**Description.** Après accord, l’ancien jeton S3 exposé dans Git a été révoqué. Le mot de passe du rôle propriétaire a été renouvelé sur `main` et `integration`. Les nouveaux paramètres restent hors Git.
+
+**Comment ça marche ?** Next.js utilise un compte PostgreSQL distinct sans privilèges administrateur, un jeton limité à l’écriture S3 et un secret dédié pour la fonction de relevé. Les paramètres exposés dans l’ancien commit ne doivent plus être utilisés, même s’ils restent présents dans l’historique.
+
+**Vérifications.** Neon confirme que l’ancien jeton est inactif, que le jeton de remplacement est limité à l’écriture et que le rôle applicatif lit toujours les 70 cotations après la rotation. La connexion directe depuis le poste a réussi avant la rotation ; certains contrôles directs ultérieurs ont expiré alors que le contrôle du même rôle via le connecteur Neon réussissait.
