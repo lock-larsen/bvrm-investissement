@@ -127,6 +127,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <button className="text-button" disabled={busy}>Déposer la pièce</button>
       </form>
       {account.documents.map(d=><p key={d.id}>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</p>)}
+      <button className="link" disabled={busy} onClick={()=>run(()=>send({action:'kyc'}),'Dossier transmis pour contrôle.')}>Soumettre le dossier</button>
     </section>
     <section className="panel" id="releves">
       <h2>Relevés et attestations</h2>

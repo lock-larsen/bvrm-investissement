@@ -26,9 +26,9 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({}, 403);
   const account = await investor();
   if (!account) return reply({ error: 'Connexion requise.' }, 401);
-  if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({},415);
-  const bytes = await readBody(request,8192);
-  if (!bytes) return reply({},413);
+  if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({}, 415);
+  const bytes = await readBody(request, 8192);
+  if (!bytes) return reply({}, 413);
   const body = await new Response(bytes).json().catch(() => null);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({}, 400);
   try {
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       await account.run(db => [db`update bvrm.users set full_name=${name},country=${body.country},phone=${body.phone || null},updated_at=now()`]);
     } else if (body.action === 'order') {
       if (!uuid(body.requestId) || typeof body.code !== 'string' || !/^[A-Z0-9.]{1,20}$/.test(body.code) ||
-        !['buy','sell'].includes(body.side) || !['market','limit'].includes(body.orderType) ||
+        !['buy', 'sell'].includes(body.side) || !['market', 'limit'].includes(body.orderType) ||
         !Number.isInteger(body.quantity) || body.quantity < 1 || body.quantity > 100000 ||
         (body.orderType === 'limit' && (typeof body.limit !== 'number' || !Number.isFinite(body.limit) || body.limit <= 0 || body.limit > 100000000))) {
         return reply({ error: 'Ordre incomplet ou invalide.' }, 400);
@@ -55,9 +55,9 @@ export async function POST(request: Request) {
       if (!result?.cancelled) return reply({ error: 'Ordre indisponible ou déjà traité.' }, 409);
     } else if (body.action === 'operation') {
       const { kind, amount, channel } = body;
-      if (!['deposit','withdrawal','certificate'].includes(kind)) return reply({}, 400);
+      if (!['deposit', 'withdrawal', 'certificate'].includes(kind)) return reply({}, 400);
       if (kind !== 'certificate' && (!Number.isSafeInteger(amount) || amount < (kind === 'deposit' ? 10000 : 1)
-        || amount > 100000000 || !['mobile_money','bank'].includes(channel))) return reply({ error: 'Montant ou canal invalide.' }, 400);
+        || amount > 100000000 || !['mobile_money', 'bank'].includes(channel))) return reply({ error: 'Montant ou canal invalide.' }, 400);
       const [,, rows] = await account.run(db => [
         db`select bvrm.open_demo_wallet()`,
         db`select 1 from bvrm.demo_wallet for update`,
@@ -69,6 +69,12 @@ export async function POST(request: Request) {
           returning id`,
       ]);
       if (!rows.length) return reply({ error: kind === 'deposit' ? 'Premier dépôt simulé : 100 000 FCFA minimum.' : 'Solde simulé insuffisant.' }, 409);
+    } else if (body.action === 'kyc') {
+      const [[submitted]] = await account.run(db => [db`update bvrm.kyc_case set status='submitted', submitted_at=now()
+        where status='draft' and exists (
+          select 1 from bvrm.document where kind in ('identity-card','passport','residence-card') and status in ('quarantined','accepted')
+        ) returning status`]);
+      if (!submitted) return reply({ error: 'Ajoutez une pièce d’identité ou vérifiez que le dossier n’est pas déjà soumis.' }, 409);
     } else if (body.action === 'support') {
       const message = typeof body.message === 'string' ? body.message.trim() : '';
       if (message.length < 10 || message.length > 3000) return reply({ error: 'Saisissez de 10 à 3 000 caractères.' }, 400);
