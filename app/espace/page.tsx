@@ -33,7 +33,6 @@ export default async function InvestorPage({
         </a>
       </main>
     );
-  if (state === "incomplete") redirect("/inscription");
   if (state === "admin")
     return (
       <main className="subpage">

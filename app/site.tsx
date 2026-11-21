@@ -310,7 +310,7 @@ export default function Site({
     const route = {
       "Ouverture de compte": "/inscription",
       Connexion: "/connexion",
-      "Mon espace": "/espace",
+      "Mon espace": "/connexion",
     }[p];
     if (route) {
       window.location.assign(route);
@@ -1004,14 +1004,15 @@ export default function Site({
                       aria-label="Moyens de paiement Mobile Money"
                     >
                       <img
+                        className="wallet-orange"
                         src="/images/payments/orange-money.png"
                         alt="Orange Money"
                         width="440"
                         height="440"
                         loading="lazy"
                       />
-
                       <img
+                        className="wallet-mtn"
                         src="/images/payments/mtn-momo.jpg"
                         alt="MTN MoMo"
                         width="512"
@@ -1019,6 +1020,7 @@ export default function Site({
                         loading="lazy"
                       />
                       <img
+                        className="wallet-moov"
                         src="/images/payments/moov-money.webp"
                         alt="Moov Money"
                         width="512"
@@ -1027,6 +1029,7 @@ export default function Site({
                       />
 
                       <img
+                        className="wallet-airtel"
                         src="/images/payments/airtel-money.jpg"
                         alt="Airtel Money"
                         width="512"
@@ -1034,6 +1037,7 @@ export default function Site({
                         loading="lazy"
                       />
                       <img
+                        className="wallet-tmoney"
                         src="/images/payments/t-money.jpg"
                         alt="T-Money"
                         width="512"
@@ -1041,6 +1045,7 @@ export default function Site({
                         loading="lazy"
                       />
                       <img
+                        className="wallet-wave"
                         src="/images/payments/wave.png"
                         alt="Wave"
                         width="800"

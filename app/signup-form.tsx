@@ -5,6 +5,7 @@ import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Button } from "../components/ui/button";
+import MobilePaymentLogos from "../components/mobile-payment-logos";
 import {
   countries,
   identityTypes,
@@ -78,7 +79,7 @@ export default function SignupForm({
       }
       frontFile.current = null;
       backFile.current = null;
-      await authRequest("sign-out").catch(() => null);
+      await authRequest("sign-out", {}).catch(() => null);
       window.location.assign("/connexion");
     } catch {
       setError("Envoi indisponible. Réessayez dans un instant.");
@@ -212,6 +213,7 @@ export default function SignupForm({
             <ShieldCheck /> Une pièce d’identité valide dès l’ouverture.
           </p>
         </div>
+        <MobilePaymentLogos />
       </div>
       <div className="panel form-panel">
         {step === "identity" ? (

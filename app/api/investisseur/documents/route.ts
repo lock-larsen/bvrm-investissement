@@ -45,6 +45,7 @@ export async function POST(request: Request) {
     const requiresBack=onboarding && kind!=='passport';
     const frontFile=onboarding?form.get('frontFile'):form.get('file');
     const backFile=requiresBack?form.get('backFile'):null;
+    const backFileType=backFile instanceof File?backFile.type:null;
     if (typeof kind !== 'string' || !buckets.has(kind) || !(frontFile instanceof File) ||
       (requiresBack && !(backFile instanceof File)) || !frontFile.size || frontFile.size>maxDocumentSize ||
       (requiresBack && (!(backFile instanceof File) || !backFile.size || backFile.size>maxDocumentSize)) ||
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
     const frontBytes=Buffer.from(await frontFile.arrayBuffer());
     const backBytes=requiresBack && backFile instanceof File ? Buffer.from(await backFile.arrayBuffer()) : null;
     const frontType=mime(frontBytes), backType=backBytes?mime(backBytes):null;
-    if (!frontType || frontType!==frontFile.type || (backBytes && (!backType || backType!==backFile?.type))) {
+    if (!frontType || frontType!==frontFile.type || (backBytes && (!backType || backType!==backFileType))) {
       return reply({ error: 'Format de fichier invalide.' }, 415);
     }
     const frontKey=randomUUID(), backKey=requiresBack?randomUUID():null;
