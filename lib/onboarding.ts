@@ -5,6 +5,10 @@ export const countries = {
   CG:'République du Congo', CD:'République démocratique du Congo', GQ:'Guinée équatoriale',
   GA:'Gabon', ST:'Sao Tomé-et-Principe',
 } as const;
+export const phonePrefixes: Record<keyof typeof countries, string> = {
+  CI:'+225', SN:'+221', BF:'+226', ML:'+223', BJ:'+229', TG:'+228', NE:'+227', GW:'+245',
+  OTHER:'', AO:'+244', CM:'+237', CF:'+236', TD:'+235', CG:'+242', CD:'+243', GQ:'+240', GA:'+241', ST:'+239',
+};
 export const identityTypes = {
   CNI:'identity-card', Passeport:'passport', 'Carte de séjour':'residence-card',
 } as const;
