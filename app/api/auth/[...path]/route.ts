@@ -31,7 +31,11 @@ export async function POST(request: Request, context: Context) {
   const input = await new Response(bytes).json().catch(() => null);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return new Response(null, { status: 400 });
   const password = path === 'change-password' ? input.newPassword : input.password;
-  if (['sign-up/email', 'change-password', 'email-otp/reset-password'].includes(path) &&
+  if (path === 'sign-up/email' && (typeof password !== 'string' || password.length < 8 || password.length > 128 ||
+    !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password))) {
+    return new Response(null, { status: 400 });
+  }
+  if (['change-password', 'email-otp/reset-password'].includes(path) &&
     (typeof password !== 'string' || password.length < 12 || password.length > 128)) return new Response(null, { status: 400 });
   if (path === 'change-password' && input.revokeOtherSessions !== true) return new Response(null, { status: 400 });
   if (path === 'email-otp/send-verification-otp' && input.type !== 'email-verification') return new Response(null, { status: 400 });

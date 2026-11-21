@@ -38,3 +38,4 @@
 @keyframes closing-pulse{0%,100%{transform:scale(1)}16%{transform:scale(1.08)}32%{transform:scale(1)}}
 @media(max-width:760px){.closing{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.closing-stat b>.closing-change{animation:none}}
+.password-requirements{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;margin:-5px 0 16px;padding:13px 15px;background:#f7f9fb;border:1px solid #e7edf3;border-radius:7px}.password-strength{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--navy);font-size:11px}.password-requirements .requirement{font-size:10px;color:#8792a0}.password-requirements .requirement.met{color:#15803d}

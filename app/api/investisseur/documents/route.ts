@@ -25,58 +25,78 @@ export async function POST(request: Request) {
   const type = request.headers.get('content-type') ?? '';
   if (!type.startsWith('multipart/form-data;') || !request.body) return reply({}, 415);
   try {
-    const body = await readBody(request, maxDocumentSize + 16384);
+    const body = await readBody(request, maxDocumentSize * 2 + 32768);
     if (!body) return reply({ error: 'Fichier trop volumineux.' }, 413);
     const form = await new Response(body, { headers: { 'Content-Type': type } }).formData();
     const onboarding = form.get('action') === 'onboarding';
     if (onboarding && state === 'complete') return reply({ ok: true, onboardingComplete: true }, 200);
     if (!onboarding && state !== 'complete') return reply({ error: 'Terminez l’ouverture du compte.' }, 403);
-    const kind = form.get('kind'), file = form.get('file');
-    const rawName = form.get('name'), country = form.get('country');
-    const name = typeof rawName === 'string' ? rawName.trim() : '';
-    if (onboarding && (name.length < 2 || name.length > 120 || typeof country !== 'string' ||
+    const kind = form.get('kind');
+    const rawFirstName=form.get('firstName'), rawLastName=form.get('lastName'), rawPhone=form.get('phone'), country=form.get('country');
+    const firstName=typeof rawFirstName==='string'?rawFirstName.trim():'';
+    const lastName=typeof rawLastName==='string'?rawLastName.trim():'';
+    const phone=typeof rawPhone==='string'?rawPhone.trim():'';
+    const name=`${firstName} ${lastName}`;
+    if (onboarding && (firstName.length < 1 || firstName.length > 80 || lastName.length < 1 || lastName.length > 80 || name.length > 120 ||
+      !/^\+[1-9][0-9]{7,14}$/.test(phone) || typeof country !== 'string' ||
       !Object.hasOwn(countries, country) || !Object.values(identityTypes).some(v => v === kind) || form.get('consent') !== 'true')) {
-      return reply({ error: 'Vérifiez le nom, le pays, le type de pièce et votre accord.' }, 400);
+      return reply({ error: 'Vérifiez vos noms, le téléphone, le pays, le type de pièce et votre accord.' }, 400);
     }
-    if (typeof kind !== 'string' || !buckets.has(kind) || !(file instanceof File) || !file.size || file.size > maxDocumentSize) {
+    const frontFile=onboarding?form.get('frontFile'):form.get('file');
+    const backFile=onboarding?form.get('backFile'):frontFile;
+    if (typeof kind !== 'string' || !buckets.has(kind) || !(frontFile instanceof File) || !(backFile instanceof File) ||
+      !frontFile.size || frontFile.size>maxDocumentSize || (onboarding && (!backFile.size || backFile.size>maxDocumentSize)) ||
+      !['image/jpeg','image/png','application/pdf'].includes(frontFile.type) || (onboarding && !['image/jpeg','image/png'].includes(backFile.type))) {
       return reply({ error: 'Type de pièce ou fichier invalide.' }, 400);
     }
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const contentType = mime(bytes);
-    if (!contentType || contentType !== file.type || (kind === 'selfie' && contentType === 'application/pdf')) {
+    const frontBytes=Buffer.from(await frontFile.arrayBuffer()), backBytes=Buffer.from(await backFile.arrayBuffer());
+    const frontType=mime(frontBytes), backType=onboarding?mime(backBytes):frontType;
+    if (!frontType || !backType || frontType!==frontFile.type || (onboarding && backType!==backFile.type)) {
       return reply({ error: 'Format de fichier invalide.' }, 415);
     }
-    const key = randomUUID();
+    const frontKey=randomUUID(), backKey=randomUUID();
     if (onboarding) await account.run(db => [
-      db`insert into bvrm.users(user_id,full_name,email) values(${account.user.id},${name},${account.user.email})
-        on conflict (user_id) do update set email=excluded.email
+      db`insert into bvrm.users(user_id,full_name,first_name,last_name,phone,email) values(${account.user.id},${name},${firstName},${lastName},${phone},${account.user.email})
+        on conflict (user_id) do update set email=excluded.email, full_name=excluded.full_name,
+          first_name=excluded.first_name, last_name=excluded.last_name, phone=excluded.phone
         where bvrm.users.user_type='standard' and bvrm.users.onboarding_completed_at is null`,
     ]);
-    const [,, [doc]] = await account.run(db => [
+    const savedDocs = await account.run(db => onboarding ? [
       db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')) on conflict do nothing`,
-      db`select 1 from bvrm.kyc_case for update`,
       db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
-        select current_setting('bvrm.user_id'),${kind},${key},${contentType},${file.size}
-        where (select count(*) from bvrm.document) < 30 returning id`,
+        select current_setting('bvrm.user_id'),${kind},${frontKey},${frontType},${frontFile.size}
+        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
+      db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
+        select current_setting('bvrm.user_id'),${kind},${backKey},${backType},${backFile.size}
+        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
+    ] : [
+      db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')) on conflict do nothing`,
+      db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
+        select current_setting('bvrm.user_id'),${kind},${frontKey},${frontType},${frontFile.size}
+        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
     ]);
-    if (!doc) return reply({ error: 'Limite de pièces atteinte.' }, 409);
+    const frontDoc=savedDocs[onboarding?1:1]?.[0], backDoc=onboarding?savedDocs[2]?.[0]:frontDoc;
+    if (!frontDoc || !backDoc) return reply({ error: 'Limite de pièces atteinte.' }, 409);
     const client = new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true });
     let stage = 'stockage';
     try {
-      await client.send(new PutObjectCommand({ Bucket: kind, Key: key, Body: bytes, ContentType: contentType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' }));
+      const uploads=[client.send(new PutObjectCommand({ Bucket: kind, Key: frontKey, Body: frontBytes, ContentType: frontType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' }))];
+      if(onboarding) uploads.push(client.send(new PutObjectCommand({ Bucket: kind, Key: backKey, Body: backBytes, ContentType: backType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' })));
+      await Promise.all(uploads);
       stage = 'confirmation en base';
-      const [, result] = await account.run(db => [
-        db`update bvrm.document set status='quarantined' where id=${doc.id}::uuid`,
-        ...(onboarding ? [db`select bvrm.complete_onboarding(${name},${country},${kind},${doc.id}::uuid) as complete`] : []),
-      ]);
+      const results = await account.run(db => onboarding ? [
+        db`update bvrm.document set status='quarantined' where id in (${frontDoc.id}::uuid,${backDoc.id}::uuid)`,
+        db`select bvrm.complete_onboarding(${firstName},${lastName},${phone},${country},${kind},${frontDoc.id}::uuid,${backDoc.id}::uuid) as complete`,
+      ] : [db`update bvrm.document set status='quarantined' where id=${frontDoc.id}::uuid`]);
+      const result=onboarding?results[1]:null;
       if (onboarding && !result?.[0]?.complete) throw Error('Onboarding incomplete');
     } catch (error) {
-      await account.run(db => [db`update bvrm.document set status='rejected' where id=${doc.id}::uuid and status='pending'`]).catch(() => {});
+      await account.run(db => [db`update bvrm.document set status='rejected' where id in (${frontDoc.id}::uuid,${backDoc.id}::uuid) and status='pending'`]).catch(() => {});
       return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
     } finally {
       client.destroy();
     }
-    return reply(onboarding ? { id: doc.id, onboardingComplete: true } : { id: doc.id }, 201);
+    return reply(onboarding ? { id: frontDoc.id, onboardingComplete: true } : { id: frontDoc.id }, 201);
   } catch {
     return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
   }

@@ -3,12 +3,12 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
-import { ArrowRight, Check, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { countries, identityTypes, maxDocumentSize } from '../lib/onboarding';
+import { countries, identityTypes, maxDocumentSize, passwordRequirements } from '../lib/onboarding';
 import { authRequest } from './account-client';
 
-type Identity = {name:string; email:string; country:string; identity:string; consent:boolean};
+type Identity = {firstName:string; lastName:string; phone:string; email:string; country:string; identity:string; consent:boolean};
 type Step = 'identity'|'password'|'code'|'upload'|'done';
 
 export default function SignupForm({ verifiedEmail }: {verifiedEmail?:string}) {
@@ -16,18 +16,23 @@ export default function SignupForm({ verifiedEmail }: {verifiedEmail?:string}) {
   const [draft,setDraft]=useState<Identity>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
-  const file=useRef<File|null>(null);
+  const frontFile=useRef<File|null>(null);
+  const backFile=useRef<File|null>(null);
+  const [password,setPassword]=useState('');
   const temporaryPassword=useRef('');
 
   async function upload(values:Identity) {
     const body=new FormData();
     body.set('action','onboarding');
-    body.set('name',values.name.trim());
+    body.set('firstName',values.firstName.trim());
+    body.set('lastName',values.lastName.trim());
+    body.set('phone',values.phone.trim());
     body.set('country',Object.entries(countries).find(([,value])=>value===values.country)?.[0] ?? '');
     body.set('kind',identityTypes[values.identity] ?? '');
     body.set('consent',String(values.consent));
-    if (!file.current) { setError('Sélectionnez à nouveau votre pièce.'); setStep('identity'); return; }
-    body.set('file',file.current);
+    if (!frontFile.current || !backFile.current) { setError('Sélectionnez le recto et le verso de votre pièce.'); setStep('identity'); return; }
+    body.set('frontFile',frontFile.current);
+    body.set('backFile',backFile.current);
     setStep('upload');
     try {
       const response=await fetch('/api/investisseur/documents',{method:'POST',body,redirect:'error'});
@@ -37,16 +42,17 @@ export default function SignupForm({ verifiedEmail }: {verifiedEmail?:string}) {
         setError(typeof message==='string' ? message : 'La pièce n’a pas pu être déposée. Réessayez.');
         return;
       }
-      file.current=null;
+      frontFile.current=null;
+      backFile.current=null;
       setStep('done');
-    } catch { setError('Dépôt indisponible. Réessayez dans un instant.'); }
+    } catch { setError('Envoi indisponible. Réessayez dans un instant.'); }
   }
 
   async function start(values:Identity) {
     setError('');
-    if (!file.current || !file.current.size || file.current.size>maxDocumentSize ||
-      !['application/pdf','image/jpeg','image/png'].includes(file.current.type)) {
-      setError('Choisissez un fichier PDF, JPEG ou PNG de 4 Mio maximum.'); return;
+    const validFile=(file:File|null) => !!file && file.size>0 && file.size<=maxDocumentSize && ['image/jpeg','image/png'].includes(file.type);
+    if (!validFile(frontFile.current) || !validFile(backFile.current)) {
+      setError('Choisissez deux photos JPEG ou PNG de 4 Mio maximum chacune.'); return;
     }
     setDraft(values);
     if (verifiedEmail) {
@@ -63,8 +69,9 @@ export default function SignupForm({ verifiedEmail }: {verifiedEmail?:string}) {
     try {
       if (step==='password') {
         const password=String(values.get('password') ?? '');
+        if (!passwordRequirements.every(rule=>rule.test(password))) { setError('Le mot de passe ne respecte pas encore toutes les exigences.'); return; }
         if (password!==values.get('confirmation')) { setError('Les mots de passe ne correspondent pas.'); return; }
-        const result=await authRequest('sign-up/email',{name:draft.name.trim(),email:draft.email.trim(),password});
+        const result=await authRequest('sign-up/email',{name:`${draft.firstName.trim()} ${draft.lastName.trim()}`,email:draft.email.trim(),password});
         if (!result.ok && !['USER_ALREADY_EXISTS','USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL'].includes(result.code)) {
           setError(result.status===429?'Patientez avant de réessayer.':'Impossible de poursuivre. Vérifiez votre adresse et le mot de passe.'); return;
         }
@@ -95,17 +102,21 @@ export default function SignupForm({ verifiedEmail }: {verifiedEmail?:string}) {
   }
 
   return <div className="form-layout">
-    <div><span className="eyebrow">BIENVENUE CHEZ BVRM INVESTISSEMENT</span><h1>Votre premier pas<br/>vers les marchés.</h1><p>Un compte titres, une région d’opportunités.</p><div className="onboarding-points"><p><ShieldCheck/> Une pièce d’identité valide dès l’ouverture.</p><p><Wallet/> Dépôt initial : 100 000 FCFA minimum.</p><p><Check/> Recharges facultatives dès 10 000 FCFA.</p></div><p className="muted">Justificatif de domicile : 14 jours pour le fournir dans Mes documents. Un rappel doux vous accompagne, notamment au-delà de 500 000 FCFA, sans bloquer votre compte.</p></div>
+    <div><span className="eyebrow">BIENVENUE CHEZ BVRM INVESTISSEMENT</span><h1>Votre premier pas<br/>vers les marchés.</h1><p>Un compte titres, une région d’opportunités.</p><div className="onboarding-points"><p><ShieldCheck/> Une pièce d’identité valide dès l’ouverture.</p></div></div>
     <div className="panel form-panel">
-      {step==='identity' ? <Formik initialValues={draft ?? {name:'',email:verifiedEmail ?? '',country:'Côte d’Ivoire',identity:'',consent:false}}
-        validationSchema={Yup.object({name:Yup.string().trim().min(2).max(120).required('Indiquez votre nom complet.'),email:Yup.string().trim().max(254).email('Adresse e-mail invalide.').required('E-mail requis.'),identity:Yup.string().required('Sélectionnez votre pièce d’identité.'),consent:Yup.boolean().oneOf([true],'Votre accord est nécessaire.')})}
+      {step==='identity' ? <Formik initialValues={draft ?? {firstName:'',lastName:'',phone:'',email:verifiedEmail ?? '',country:'Côte d’Ivoire',identity:'',consent:false}}
+        validationSchema={Yup.object({firstName:Yup.string().trim().min(1).max(80).required('Indiquez vos prénoms.'),lastName:Yup.string().trim().min(1).max(80).required('Indiquez votre nom.'),phone:Yup.string().matches(/^\+[1-9][0-9]{7,14}$/,'Utilisez le format international, par exemple +2250102030405.').required('Le numéro de téléphone est requis.'),email:Yup.string().trim().max(254).email('Adresse e-mail invalide.').required('E-mail requis.'),identity:Yup.string().required('Sélectionnez votre pièce d’identité.'),consent:Yup.boolean().oneOf([true],'Votre accord est nécessaire.')}).test('full-name-length','Le nom complet ne doit pas dépasser 120 caractères.',v=>!v || `${v.firstName ?? ''} ${v.lastName ?? ''}`.trim().length<=120)}
         onSubmit={start}>{()=> <Form>
         <h2>Ouvrir mon compte titres</h2><span className="form-badge">ÉTAPE 1 / 2 · VOTRE IDENTITÉ</span>
-        <label>Nom et prénom<Field name="name" placeholder="Votre nom complet"/><ErrorMessage name="name" component="small" className="negative"/></label>
+        <p className="muted">Aucun paiement n’est demandé à l’inscription. Le règlement en espèces est effectué séparément et enregistré par l’administrateur dans l’espace dédié.</p>
+        <label>Prénoms<Field name="firstName" autoComplete="given-name" placeholder="Vos prénoms"/><ErrorMessage name="firstName" component="small" className="negative"/></label>
+        <label>Nom<Field name="lastName" autoComplete="family-name" placeholder="Votre nom de famille"/><ErrorMessage name="lastName" component="small" className="negative"/></label>
+        <label>Numéro de téléphone<Field name="phone" type="tel" autoComplete="tel" placeholder="+2250102030405"/><ErrorMessage name="phone" component="small" className="negative"/></label>
         <label>Adresse e-mail<Field name="email" type="email" placeholder="vous@exemple.com" readOnly={!!verifiedEmail}/><ErrorMessage name="email" component="small" className="negative"/></label>
         <label>Pays de résidence<Field as="select" name="country">{Object.values(countries).map(x=><option key={x}>{x}</option>)}</Field></label>
         <label>Pièce d’identité valide · obligatoire<Field as="select" name="identity"><option value="">Choisir un document</option><option>CNI</option><option>Passeport</option><option>Carte de séjour</option></Field><ErrorMessage name="identity" component="small" className="negative"/></label>
-        <label className="file-label">Joindre votre pièce d’identité<input type="file" accept="image/*,application/pdf" required onChange={e=>{file.current=e.target.files?.[0] ?? null;}}/></label>
+        <label className="file-label">Photo du recto<input type="file" accept="image/jpeg,image/png" required onChange={e=>{frontFile.current=e.target.files?.[0] ?? null;}}/></label>
+        <label className="file-label">Photo du verso<input type="file" accept="image/jpeg,image/png" required onChange={e=>{backFile.current=e.target.files?.[0] ?? null;}}/></label>
         <small className="muted">Un selfie de contrôle peut être demandé. N’utilisez pas de document réel dans cette démonstration.</small>
         <label className="checkbox"><Field name="consent" type="checkbox"/> J’accepte les conditions et reconnais le risque de perte en capital.</label><ErrorMessage name="consent" component="small" className="negative"/>
         {error&&<small role="alert" className="negative">{error}</small>}
@@ -115,15 +126,16 @@ export default function SignupForm({ verifiedEmail }: {verifiedEmail?:string}) {
         <Button onClick={()=>window.location.assign('/espace')}>Explorer mon espace <ArrowRight size={16}/></Button>
       </> : step==='upload' ? <>
         <h2>Adresse e-mail confirmée</h2><span className="form-badge">ÉTAPE 2 / 2 · VOTRE COMPTE</span>
-        <p role="status">{busy?'Dépôt sécurisé de votre pièce…':error}</p>
-        {!busy&&draft&&<Button type="button" onClick={async()=>{setBusy(true);setError('');try{await upload(draft);}finally{setBusy(false);}}}>Réessayer le dépôt <ArrowRight size={16}/></Button>}
+        <p role="status">{busy?'Envoi sécurisé de vos pièces…':error}</p>
+        {!busy&&draft&&<Button type="button" onClick={async()=>{setBusy(true);setError('');try{await upload(draft);}finally{setBusy(false);}}}>Réessayer l’envoi <ArrowRight size={16}/></Button>}
         {!busy&&<a className="link" href="/inscription">Sélectionner une autre pièce</a>}
       </> : <>
         <form key={step} onSubmit={secure}>
           <h2>{step==='password'?'Sécuriser mon compte':'Vérifier mon adresse'}</h2><span className="form-badge">ÉTAPE 2 / 2 · VOTRE COMPTE</span>
           {step==='password'? <>
-            <label>Mot de passe<input type="password" name="password" minLength={12} maxLength={128} required autoComplete="new-password"/></label>
-            <label>Confirmer le mot de passe<input type="password" name="confirmation" minLength={12} maxLength={128} required autoComplete="new-password"/></label>
+            <label>Mot de passe<input type="password" name="password" minLength={8} maxLength={128} required autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} aria-describedby="password-requirements"/></label>
+            <div id="password-requirements" className="password-requirements" aria-live="polite"><div className="password-strength"><span>Force du mot de passe</span><b>{passwordRequirements.filter(rule=>rule.test(password)).length < 3 ? 'Faible' : passwordRequirements.every(rule=>rule.test(password)) ? 'Forte' : 'Moyenne'}</b></div>{passwordRequirements.map(rule=><small key={rule.label} className={rule.test(password)?'requirement met':'requirement'}>{rule.test(password)?'✓':'○'} {rule.label}</small>)}</div>
+            <label>Confirmer le mot de passe<input type="password" name="confirmation" minLength={8} maxLength={128} required autoComplete="new-password"/></label>
           </> : <>
             <p>Si un code a été envoyé à {draft?.email}, saisissez-le ci-dessous.</p>
             <label>Code reçu par e-mail<input name="otp" required pattern="[0-9]{6}" maxLength={6} inputMode="numeric" autoComplete="one-time-code"/></label>
