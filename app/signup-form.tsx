@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Button } from "../components/ui/button";
 import {
   countries,
@@ -37,6 +37,9 @@ export default function SignupForm({
   const frontFile = useRef<File | null>(null);
   const backFile = useRef<File | null>(null);
   const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
   const temporaryPassword = useRef("");
 
   async function upload(values: Identity) {
@@ -48,13 +51,14 @@ export default function SignupForm({
     body.set("country", values.country);
     body.set("kind", identityTypes[values.identity] ?? "");
     body.set("consent", String(values.consent));
-    if (!frontFile.current || !backFile.current) {
-      setError("Sélectionnez le recto et le verso de votre pièce.");
+    const requiresBack = values.identity !== "Passeport";
+    if (!frontFile.current || (requiresBack && !backFile.current)) {
+      setError(requiresBack ? "Sélectionnez le recto et le verso de votre pièce." : "Sélectionnez la page d’identité de votre passeport.");
       setStep("identity");
       return;
     }
     body.set("frontFile", frontFile.current);
-    body.set("backFile", backFile.current);
+    if (requiresBack && backFile.current) body.set("backFile", backFile.current);
     setStep("upload");
     try {
       const response = await fetch("/api/investisseur/documents", {
@@ -74,7 +78,8 @@ export default function SignupForm({
       }
       frontFile.current = null;
       backFile.current = null;
-      setStep("done");
+      await authRequest("sign-out").catch(() => null);
+      window.location.assign("/connexion");
     } catch {
       setError("Envoi indisponible. Réessayez dans un instant.");
     }
@@ -87,8 +92,9 @@ export default function SignupForm({
       file.size > 0 &&
       file.size <= maxDocumentSize &&
       ["image/jpeg", "image/png"].includes(file.type);
-    if (!validFile(frontFile.current) || !validFile(backFile.current)) {
-      setError("Choisissez deux photos JPEG ou PNG de 4 Mio maximum chacune.");
+    const requiresBack = values.identity !== "Passeport";
+    if (!validFile(frontFile.current) || (requiresBack && !validFile(backFile.current))) {
+      setError(requiresBack ? "Choisissez deux photos JPEG ou PNG de 4 Mio maximum chacune." : "Choisissez une photo JPEG ou PNG du passeport, de 4 Mio maximum.");
       return;
     }
     setDraft(values);
@@ -295,7 +301,7 @@ export default function SignupForm({
                   <Field
                     as="select"
                     name="country"
-                    onChange={(event: React.ChangeEvent<HTMLSelectElement>) => {
+                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                       const next = event.target.value as keyof typeof countries;
                       const previousPrefix =
                         phonePrefixes[
@@ -307,7 +313,9 @@ export default function SignupForm({
                       setFieldValue(
                         "phone",
                         previousPrefix && current.startsWith(previousPrefix)
-                          ? nextPrefix + current.slice(previousPrefix.length)
+                          ? nextPrefix
+                            ? nextPrefix + current.slice(previousPrefix.length)
+                            : ""
                           : nextPrefix || current,
                       );
                     }}
@@ -321,15 +329,29 @@ export default function SignupForm({
                 </label>
                 <label>
                   Numéro de téléphone
-                  <Field
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder={
-                      phonePrefixes[values.country as keyof typeof countries] ||
-                      "Indicatif + numéro"
-                    }
-                  />
+                  <div className="phone-input-row">
+                    {phonePrefixes[values.country as keyof typeof countries] && (
+                      <span className="phone-prefix" aria-label={`Indicatif ${phonePrefixes[values.country as keyof typeof countries]}`}>
+                        {phonePrefixes[values.country as keyof typeof countries]}
+                      </span>
+                    )}
+                    <input
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={(() => {
+                        const prefix = phonePrefixes[values.country as keyof typeof countries];
+                        return prefix && values.phone.startsWith(prefix)
+                          ? values.phone.slice(prefix.length)
+                          : values.phone;
+                      })()}
+                      placeholder={phonePrefixes[values.country as keyof typeof countries] ? "Numéro local" : "Indicatif + numéro"}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                        const prefix = phonePrefixes[values.country as keyof typeof countries];
+                        setFieldValue("phone", prefix ? `${prefix}${event.target.value.replace(/\D/g, "")}` : event.target.value);
+                      }}
+                    />
+                  </div>
                   <ErrorMessage
                     name="phone"
                     component="small"
@@ -352,7 +374,7 @@ export default function SignupForm({
                 </label>
                 <label>
                   Pièce d’identité valide · obligatoire
-                  <Field as="select" name="identity">
+                  <Field as="select" name="identity" onChange={(event: ChangeEvent<HTMLSelectElement>) => { setFieldValue("identity", event.target.value); if (event.target.value === "Passeport") backFile.current = null; }}>
                     <option value="">Choisir un document</option>
                     <option>CNI</option>
                     <option>Passeport</option>
@@ -375,17 +397,10 @@ export default function SignupForm({
                     }}
                   />
                 </label>
-                <label className="file-label">
+                {values.identity !== "Passeport" && <label className="file-label">
                   Photo du verso
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png"
-                    required
-                    onChange={(e) => {
-                      backFile.current = e.target.files?.[0] ?? null;
-                    }}
-                  />
-                </label>
+                  <input type="file" accept="image/jpeg,image/png" required onChange={(e) => { backFile.current = e.target.files?.[0] ?? null; }} />
+                </label>}
                 <small className="muted">
                   Un selfie de contrôle peut être demandé. N’utilisez pas de
                   document réel dans cette démonstration.
@@ -464,17 +479,22 @@ export default function SignupForm({
                 <>
                   <label>
                     Mot de passe
-                    <input
-                      type="password"
-                      name="password"
-                      minLength={8}
-                      maxLength={128}
-                      required
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      aria-describedby="password-requirements"
-                    />
+                    <div className="password-input-row">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        name="password"
+                        minLength={8}
+                        maxLength={128}
+                        required
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        aria-describedby="password-requirements"
+                      />
+                      <button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}>
+                        {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
                   </label>
                   <div
                     id="password-requirements"
@@ -510,14 +530,22 @@ export default function SignupForm({
                   </div>
                   <label>
                     Confirmer le mot de passe
-                    <input
-                      type="password"
-                      name="confirmation"
-                      minLength={8}
-                      maxLength={128}
-                      required
-                      autoComplete="new-password"
-                    />
+                    <div className="password-input-row">
+                      <input
+                        type={showPasswordConfirmation ? "text" : "password"}
+                        name="confirmation"
+                        minLength={8}
+                        maxLength={128}
+                        required
+                        autoComplete="new-password"
+                        value={passwordConfirmation}
+                        onChange={(e) => setPasswordConfirmation(e.target.value)}
+                      />
+                      <button type="button" className="password-toggle" onClick={() => setShowPasswordConfirmation((visible) => !visible)} aria-label={showPasswordConfirmation ? "Masquer la confirmation" : "Afficher la confirmation"}>
+                        {showPasswordConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                    {passwordConfirmation && <small role="status" className={password === passwordConfirmation ? "password-match" : "password-mismatch"}>{password === passwordConfirmation ? "Les mots de passe correspondent." : "Les mots de passe ne correspondent pas."}</small>}
                   </label>
                 </>
               ) : (

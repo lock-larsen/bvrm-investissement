@@ -17,7 +17,8 @@ ALTER TABLE bvrm.users ADD CONSTRAINT users_completed_onboarding CHECK (
   onboarding_completed_at IS NULL OR (
     email IS NOT NULL AND country IS NOT NULL AND identity_kind IS NOT NULL AND identity_document_id IS NOT NULL AND
     ((first_name IS NULL AND last_name IS NULL) OR
-      (first_name IS NOT NULL AND last_name IS NOT NULL AND phone IS NOT NULL AND identity_document_back_id IS NOT NULL))
+      (first_name IS NOT NULL AND last_name IS NOT NULL AND phone IS NOT NULL AND
+        (identity_kind = 'passport' OR identity_document_back_id IS NOT NULL)))
   )
 );
 
@@ -44,8 +45,9 @@ BEGIN
   IF completed IS NOT NULL THEN RETURN true; END IF;
   IF NOT EXISTS (SELECT 1 FROM bvrm.document WHERE user_id=uid AND kind=p_kind
     AND id=p_front_document AND status='quarantined') OR
-     NOT EXISTS (SELECT 1 FROM bvrm.document WHERE user_id=uid AND kind=p_kind
-    AND id=p_back_document AND status='quarantined') THEN RETURN false; END IF;
+     (p_kind = 'passport' AND p_back_document IS NOT NULL) OR
+     (p_kind <> 'passport' AND (p_back_document IS NULL OR NOT EXISTS (SELECT 1 FROM bvrm.document WHERE user_id=uid AND kind=p_kind
+      AND id=p_back_document AND status='quarantined'))) THEN RETURN false; END IF;
 
   INSERT INTO bvrm.consent(user_id, version) VALUES(uid,'onboarding-demo-v1') ON CONFLICT DO NOTHING;
   UPDATE bvrm.kyc_case SET status='submitted', submitted_at=now()

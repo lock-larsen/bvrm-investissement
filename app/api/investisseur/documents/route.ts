@@ -42,19 +42,23 @@ export async function POST(request: Request) {
       !Object.hasOwn(countries, country) || !Object.values(identityTypes).some(v => v === kind) || form.get('consent') !== 'true')) {
       return reply({ error: 'Vérifiez vos noms, le téléphone, le pays, le type de pièce et votre accord.' }, 400);
     }
+    const requiresBack=onboarding && kind!=='passport';
     const frontFile=onboarding?form.get('frontFile'):form.get('file');
-    const backFile=onboarding?form.get('backFile'):frontFile;
-    if (typeof kind !== 'string' || !buckets.has(kind) || !(frontFile instanceof File) || !(backFile instanceof File) ||
-      !frontFile.size || frontFile.size>maxDocumentSize || (onboarding && (!backFile.size || backFile.size>maxDocumentSize)) ||
-      !['image/jpeg','image/png','application/pdf'].includes(frontFile.type) || (onboarding && !['image/jpeg','image/png'].includes(backFile.type))) {
+    const backFile=requiresBack?form.get('backFile'):null;
+    if (typeof kind !== 'string' || !buckets.has(kind) || !(frontFile instanceof File) ||
+      (requiresBack && !(backFile instanceof File)) || !frontFile.size || frontFile.size>maxDocumentSize ||
+      (requiresBack && (!(backFile instanceof File) || !backFile.size || backFile.size>maxDocumentSize)) ||
+      !['image/jpeg','image/png','application/pdf'].includes(frontFile.type) || (onboarding && !['image/jpeg','image/png'].includes(frontFile.type)) ||
+      (requiresBack && (!(backFile instanceof File) || !['image/jpeg','image/png'].includes(backFile.type)))) {
       return reply({ error: 'Type de pièce ou fichier invalide.' }, 400);
     }
-    const frontBytes=Buffer.from(await frontFile.arrayBuffer()), backBytes=Buffer.from(await backFile.arrayBuffer());
-    const frontType=mime(frontBytes), backType=onboarding?mime(backBytes):frontType;
-    if (!frontType || !backType || frontType!==frontFile.type || (onboarding && backType!==backFile.type)) {
+    const frontBytes=Buffer.from(await frontFile.arrayBuffer());
+    const backBytes=requiresBack && backFile instanceof File ? Buffer.from(await backFile.arrayBuffer()) : null;
+    const frontType=mime(frontBytes), backType=backBytes?mime(backBytes):null;
+    if (!frontType || frontType!==frontFile.type || (backBytes && (!backType || backType!==backFile?.type))) {
       return reply({ error: 'Format de fichier invalide.' }, 415);
     }
-    const frontKey=randomUUID(), backKey=randomUUID();
+    const frontKey=randomUUID(), backKey=requiresBack?randomUUID():null;
     if (onboarding) await account.run(db => [
       db`insert into bvrm.users(user_id,full_name,first_name,last_name,phone,email) values(${account.user.id},${name},${firstName},${lastName},${phone},${account.user.email})
         on conflict (user_id) do update set email=excluded.email, full_name=excluded.full_name,
@@ -66,32 +70,32 @@ export async function POST(request: Request) {
       db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
         select current_setting('bvrm.user_id'),${kind},${frontKey},${frontType},${frontFile.size}
         where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
-      db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
+      ...(requiresBack && backKey && backFile instanceof File && backType ? [db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
         select current_setting('bvrm.user_id'),${kind},${backKey},${backType},${backFile.size}
-        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
+        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`] : []),
     ] : [
       db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')) on conflict do nothing`,
       db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
         select current_setting('bvrm.user_id'),${kind},${frontKey},${frontType},${frontFile.size}
         where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
     ]);
-    const frontDoc=savedDocs[onboarding?1:1]?.[0], backDoc=onboarding?savedDocs[2]?.[0]:frontDoc;
-    if (!frontDoc || !backDoc) return reply({ error: 'Limite de pièces atteinte.' }, 409);
+    const frontDoc=savedDocs[1]?.[0], backDoc=requiresBack?savedDocs[2]?.[0]:null;
+    if (!frontDoc || (requiresBack && !backDoc)) return reply({ error: 'Limite de pièces atteinte.' }, 409);
     const client = new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true });
     let stage = 'stockage';
     try {
       const uploads=[client.send(new PutObjectCommand({ Bucket: kind, Key: frontKey, Body: frontBytes, ContentType: frontType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' }))];
-      if(onboarding) uploads.push(client.send(new PutObjectCommand({ Bucket: kind, Key: backKey, Body: backBytes, ContentType: backType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' })));
+      if(requiresBack && backKey && backBytes && backType) uploads.push(client.send(new PutObjectCommand({ Bucket: kind, Key: backKey, Body: backBytes, ContentType: backType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' })));
       await Promise.all(uploads);
       stage = 'confirmation en base';
       const results = await account.run(db => onboarding ? [
-        db`update bvrm.document set status='quarantined' where id in (${frontDoc.id}::uuid,${backDoc.id}::uuid)`,
-        db`select bvrm.complete_onboarding(${firstName},${lastName},${phone},${country},${kind},${frontDoc.id}::uuid,${backDoc.id}::uuid) as complete`,
+        requiresBack && backDoc ? db`update bvrm.document set status='quarantined' where id in (${frontDoc.id}::uuid,${backDoc.id}::uuid)` : db`update bvrm.document set status='quarantined' where id=${frontDoc.id}::uuid`,
+        db`select bvrm.complete_onboarding(${firstName},${lastName},${phone},${country},${kind},${frontDoc.id}::uuid,${backDoc?.id ?? null}::uuid) as complete`,
       ] : [db`update bvrm.document set status='quarantined' where id=${frontDoc.id}::uuid`]);
       const result=onboarding?results[1]:null;
       if (onboarding && !result?.[0]?.complete) throw Error('Onboarding incomplete');
     } catch (error) {
-      await account.run(db => [db`update bvrm.document set status='rejected' where id in (${frontDoc.id}::uuid,${backDoc.id}::uuid) and status='pending'`]).catch(() => {});
+      await account.run(db => [db`update bvrm.document set status='rejected' where id in (${frontDoc.id}::uuid,${backDoc?.id ?? frontDoc.id}::uuid) and status='pending'`]).catch(() => {});
       return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
     } finally {
       client.destroy();
