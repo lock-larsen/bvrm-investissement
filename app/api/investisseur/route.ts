@@ -1,25 +1,40 @@
 import { investor } from '../../../lib/db';
 import { readBody, sameOrigin } from '../../../lib/body';
+import { countries } from '../../../lib/onboarding';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
-const countries = ['CI', 'SN', 'BF', 'ML', 'BJ', 'TG', 'NE', 'GW', 'OTHER'];
+const countryCodes = Object.keys(countries);
 const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 
 export async function GET() {
-  const account = await investor();
-  if (!account) return reply({ error: 'Connexion requise.' }, 401);
-  await account.run(db => [db`select bvrm.open_demo_wallet()`]);
-  const [[profile], [wallet], positions, orders, operations, documents, [kyc]] = await account.run(db => [
-    db`select full_name,phone,country from bvrm.users`,
-    db`select available,reserved from bvrm.demo_wallet`,
-    db`select code,available,reserved from bvrm.demo_position where available+reserved>0 order by code`,
-    db`select id,code,side,order_type,quantity,unit_price,gross,fee,status,created_at from bvrm.demo_order order by created_at desc limit 100`,
-    db`select id,kind,amount,channel,status,created_at from bvrm.operation_request order by created_at desc limit 30`,
-    db`select id,kind,mime_type,byte_size,status,created_at from bvrm.document order by created_at desc limit 30`,
-    db`select status, submitted_at from bvrm.kyc_case`,
-  ]);
-  return reply({ profile, wallet, positions, orders, operations, documents, kyc, email: account.user.email });
+  try {
+    const account = await investor();
+    if (!account) return reply({ error: 'Connexion requise.' }, 401);
+    await account.run(db => [db`select bvrm.open_demo_wallet()`]);
+    const [[profile], [wallet], positions, orders, operations, documents, [kyc]] = await account.run(db => [
+      db`select full_name,phone,country from bvrm.users`,
+      db`select available,reserved from bvrm.demo_wallet`,
+      db`select code,available,reserved from bvrm.demo_position where available+reserved>0 order by code`,
+      db`select id,code,side,order_type,quantity,unit_price,gross,fee,status,created_at from bvrm.demo_order order by created_at desc limit 100`,
+      db`select id,kind,amount,channel,status,created_at from bvrm.operation_request order by created_at desc limit 30`,
+      db`select id,kind,mime_type,byte_size,status,created_at from bvrm.document order by created_at desc limit 30`,
+      db`select status, submitted_at from bvrm.kyc_case`,
+    ]);
+    return reply({
+      profile: profile ?? { full_name: '', phone: null, country: null },
+      wallet: wallet ?? { available: '0', reserved: '0' },
+      positions: positions ?? [],
+      orders: orders ?? [],
+      operations: operations ?? [],
+      documents: documents ?? [],
+      kyc: kyc ?? null,
+      email: account.user.email,
+    });
+  } catch (error) {
+    console.error('Chargement de l’espace investisseur impossible.', error);
+    return reply({ error: 'Espace temporairement indisponible.' }, 503);
+  }
 }
 
 export async function POST(request: Request) {
@@ -34,7 +49,7 @@ export async function POST(request: Request) {
   try {
     if (body.action === 'profile') {
       const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (name.length < 2 || name.length > 120 || !countries.includes(body.country) ||
+      if (name.length < 2 || name.length > 120 || !countryCodes.includes(body.country) ||
         typeof body.phone !== 'string' || (body.phone && !/^\+[1-9][0-9]{7,14}$/.test(body.phone))) {
         return reply({ error: 'Vérifiez le nom, le pays et le numéro au format international.' }, 400);
       }

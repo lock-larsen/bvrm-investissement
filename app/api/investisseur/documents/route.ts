@@ -5,6 +5,7 @@ import { readBody, sameOrigin } from '../../../../lib/body';
 import { countries, identityTypes, maxDocumentSize } from '../../../../lib/onboarding';
 
 const buckets = new Set(['identity-card', 'passport', 'residence-card', 'selfie', 'address-proof', 'bank-statement', 'payment-proof']);
+const identityKinds = new Set(['identity-card', 'passport', 'residence-card']);
 const reply = (body: unknown, status: number) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 function mime(bytes: Buffer) {
@@ -30,7 +31,6 @@ export async function POST(request: Request) {
     const form = await new Response(body, { headers: { 'Content-Type': type } }).formData();
     const onboarding = form.get('action') === 'onboarding';
     if (onboarding && state === 'complete') return reply({ ok: true, onboardingComplete: true }, 200);
-    if (!onboarding && state !== 'complete') return reply({ error: 'Terminez l’ouverture du compte.' }, 403);
     const kind = form.get('kind');
     const rawFirstName=form.get('firstName'), rawLastName=form.get('lastName'), rawPhone=form.get('phone'), country=form.get('country');
     const firstName=typeof rawFirstName==='string'?rawFirstName.trim():'';
@@ -60,6 +60,7 @@ export async function POST(request: Request) {
       return reply({ error: 'Format de fichier invalide.' }, 415);
     }
     const frontKey=randomUUID(), backKey=requiresBack?randomUUID():null;
+    const bucket = identityKinds.has(kind) ? 'identity-document' : kind;
     if (onboarding) await account.run(db => [
       db`insert into bvrm.users(user_id,full_name,first_name,last_name,phone,email) values(${account.user.id},${name},${firstName},${lastName},${phone},${account.user.email})
         on conflict (user_id) do update set email=excluded.email, full_name=excluded.full_name,
@@ -85,8 +86,8 @@ export async function POST(request: Request) {
     const client = new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true });
     let stage = 'stockage';
     try {
-      const uploads=[client.send(new PutObjectCommand({ Bucket: kind, Key: frontKey, Body: frontBytes, ContentType: frontType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' }))];
-      if(requiresBack && backKey && backBytes && backType) uploads.push(client.send(new PutObjectCommand({ Bucket: kind, Key: backKey, Body: backBytes, ContentType: backType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' })));
+      const uploads=[client.send(new PutObjectCommand({ Bucket: bucket, Key: frontKey, Body: frontBytes, ContentType: frontType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' }))];
+      if(requiresBack && backKey && backBytes && backType) uploads.push(client.send(new PutObjectCommand({ Bucket: bucket, Key: backKey, Body: backBytes, ContentType: backType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' })));
       await Promise.all(uploads);
       stage = 'confirmation en base';
       const results = await account.run(db => onboarding ? [

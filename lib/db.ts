@@ -110,7 +110,6 @@ export async function accountState(
 
 export async function investor() {
   const account = await sessionAccount();
-  return account && (await accountState(account)) === "complete"
-    ? account
-    : null;
+  if (!account) return null;
+  return (await accountState(account)) === "admin" ? null : account;
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { stocks, bonds, fmt } from '../data';
 import { authRequest } from '../account-client';
+import { countries } from '../../lib/onboarding';
 
 type Row = Record<string, string>;
 type Account = {
@@ -10,7 +11,6 @@ type Account = {
   documents: Row[]; operations: Row[]; kyc?: Row;
 };
 const titles = [...stocks, ...bonds];
-const country = { CI:'Côte d’Ivoire', SN:'Sénégal', BF:'Burkina Faso', ML:'Mali', BJ:'Bénin', TG:'Togo', NE:'Niger', GW:'Guinée-Bissau', OTHER:'Diaspora' };
 const kinds = { 'identity-card':'CNI', passport:'Passeport', 'residence-card':'Carte de séjour', selfie:'Selfie de contrôle', 'address-proof':'Justificatif de domicile', 'bank-statement':'Relevé bancaire', 'payment-proof':'Justificatif de paiement' };
 const status = { pending:'En attente', executed:'Exécuté', cancelled:'Annulé', draft:'Brouillon', submitted:'Soumis', approved:'Validé', rejected:'Refusé', quarantined:'En contrôle', accepted:'Accepté' };
 
@@ -65,7 +65,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
       <form onSubmit={form(v=>run(()=>send({action:'profile',name:v.get('name'),phone:v.get('phone'),country:v.get('country')}),'Profil mis à jour.'))}>
         <label>Nom complet<input name="name" defaultValue={account.profile.full_name} required minLength={2} maxLength={120}/></label>
         <label>Téléphone au format international<input name="phone" type="tel" defaultValue={account.profile.phone ?? ''} maxLength={16} placeholder="+225…"/></label>
-        <label>Pays de résidence<select name="country" defaultValue={account.profile.country ?? ''} required><option value="" disabled>Choisir</option>{Object.entries(country).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Pays de résidence<select name="country" defaultValue={account.profile.country ?? ''} required><option value="" disabled>Choisir</option>{Object.entries(countries).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         <button className="text-button" disabled={busy}>Enregistrer le profil</button>
       </form>
       <h3>Modifier le mot de passe</h3>

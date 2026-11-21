@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, CircleAlert, CircleCheck, Eye, EyeOff, ShieldCheck, X } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import MobilePaymentLogos from '../components/mobile-payment-logos';
-import { authRequest } from './account-client';
+import { authRequest, authSession } from './account-client';
 
 const labels = {login:'Se connecter',verify:'Vérifier mon e-mail',forgot:'Recevoir un code',reset:'Réinitialiser le mot de passe'};
 type Mode = keyof typeof labels;
@@ -35,7 +35,21 @@ export default function LoginForm() {
     try {
       if (mode==='login') {
         const result=await authRequest('sign-in/email',{email:address,password});
-        if (result.ok) { window.location.assign('/espace'); return; }
+        if (result.ok) {
+          const session = await authSession();
+          if (!session.ok || !session.user) {
+            feedback('Connexion reçue, mais la session n’a pas pu être confirmée. Réessayez.',true);
+            return;
+          }
+          if (!session.emailVerified) {
+            change('verify','Confirmez votre adresse e-mail avec le code reçu pour accéder à votre espace.');
+            return;
+          }
+          feedback('Connexion réussie. Ouverture de votre espace…');
+          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+          window.location.assign('/espace');
+          return;
+        }
         if (result.code==='EMAIL_NOT_VERIFIED') change('verify','Confirmez votre adresse avec le code reçu.');
         else feedback(result.status===401?'Adresse e-mail ou mot de passe incorrect.':'Connexion impossible. Réessayez dans un instant.',true);
       } else if (mode==='verify') {
