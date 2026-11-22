@@ -13,7 +13,7 @@ import {
   passwordRequirements,
   phonePrefixes,
 } from "../lib/onboarding";
-import { authRequest } from "./account-client";
+import { authRequest, authSession } from "./account-client";
 
 type Identity = {
   firstName: string;
@@ -149,6 +149,23 @@ export default function SignupForm({
               : "Impossible de poursuivre. Vérifiez votre adresse et le mot de passe.",
           );
           return;
+        }
+        if (!result.ok) {
+          const existing = await authRequest("sign-in/email", {
+            email: draft.email.trim(),
+            password,
+          });
+          if (!existing.ok) {
+            setError(
+              "Un compte existe déjà avec cette adresse. Reprenez via la connexion avec son mot de passe pour déposer votre pièce.",
+            );
+            return;
+          }
+          const session = await authSession();
+          if (session.emailVerified) {
+            await upload(draft);
+            return;
+          }
         }
         setStep("code");
       } else if (step === "code") {

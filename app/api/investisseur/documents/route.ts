@@ -17,7 +17,10 @@ function mime(bytes: Buffer) {
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({}, 403);
   const account = await sessionAccount();
-  if (!account) return reply({ error: 'Connexion requise.' }, 401);
+  if (!account) {
+    console.error(`[documents] session absente au depot (cookie ${request.headers.has('cookie') ? 'present' : 'absent'})`);
+    return reply({ error: 'Session de verification inaccessible. Reconnectez-vous.' }, 401);
+  }
   const state = await accountState(account);
   if (state === 'admin') return reply({}, 403);
   const { AWS_ENDPOINT_URL_S3: endpoint, AWS_REGION: region, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey } = process.env;
