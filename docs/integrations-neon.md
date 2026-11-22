@@ -48,6 +48,14 @@
 
 **Vérifications.** 1. Build de production et TypeScript réussis. 2. Vérification npm du verrou (`npm ci --dry-run`) et contrôle de l’absence de secrets dans l’exemple. 3. Connexion native confirmée sur les deux branches : rôle limité, contexte RLS réinitialisé après transaction et 70 cotations sur `main`.
 
+## 08 — Provisionnement du compte et déblocage de l’inscription
+
+**Description.** Depuis le déplacement du dépôt de pièce dans l’espace, la ligne `bvrm.users` n’était écrite qu’au dépôt, mais l’espace échouait avant d’afficher le formulaire d’ouverture : l’ouverture du portefeuille simulé (`bvrm.open_demo_wallet`) tombait sur la clé étrangère vers `bvrm.users` encore absente (erreur 23503 au chargement) et tout nouvel inscrit restait bloqué sur « Espace temporairement indisponible ». La conversion entre compte applicatif et identité Neon Auth est désormais formalisée.
+
+**Comment ça marche ?** La migration `db/006-provisioning.sql` pose une clé étrangère `bvrm.users.user_id` vers `neon_auth.user(id)` (suppression en cascade, existant non revérifié) et une fonction `bvrm.provision_user` qui crée la ligne de compte depuis les données vérifiées de la session. Le chargement de l’espace provisionne le compte avant d’ouvrir le portefeuille, un seul appel par transaction, rejouable sans effet. Le formulaire de finalisation reste affiché tant que l’ouverture n’est pas terminée, même après un dépôt qui a échoué.
+
+**Vérifications.** 1. Toute la chaîne 001 à 006 rejouée sur PostgreSQL 18 avec le rôle applicatif limité, le contexte RLS et un `neon_auth.user` factice. 2. Session vérifiée sans profil : provisioning, portefeuille, dépôt, complétion et rechargement réussis ; provisioning rejoué sans effet ; identité inconnue refusée par la clé étrangère. 3. TypeScript et build de production réussis.
+
 ## 07 — Invalidation des anciens accès
 
 **Description.** Après accord, l’ancien jeton S3 exposé dans Git a été révoqué. Le mot de passe du rôle propriétaire a été renouvelé sur `main` et `integration`. Les nouveaux paramètres restent hors Git.

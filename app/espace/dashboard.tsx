@@ -54,7 +54,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     event.preventDefault(); callback(new FormData(event.currentTarget));
   };
   if (!account) return <p role="status">{message || 'Chargement de votre espace…'}</p>;
-  if (!account.documents.length) return <>
+  if (!account.profile.onboarding_completed_at) return <>
     <p role="status" aria-live="polite">{message}</p>
     <button className="link" disabled={busy} onClick={() => run(async () => {
       if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
