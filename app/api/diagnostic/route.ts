@@ -1,5 +1,5 @@
 import 'server-only';
-import { S3Client, HeadBucketCommand, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { randomUUID } from 'node:crypto';
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -31,21 +31,16 @@ async function storageProbe() {
   try {
     const bucketsStatus: Record<string, unknown> = {};
     for (const bucket of buckets) {
+      const probeKey = `diagnostic/${randomUUID()}.txt`;
       try {
-        await client.send(new HeadBucketCommand({ Bucket: bucket }));
-        bucketsStatus[bucket] = 'accesible';
+        await client.send(new PutObjectCommand({ Bucket: bucket, Key: probeKey, Body: Buffer.from('diagnostic bvrm'), ContentType: 'text/plain' }));
+        try { await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: probeKey })); } catch { /* suppression non permise */ }
+        bucketsStatus[bucket] = 'ecriture reussie';
       } catch (error) {
-        bucketsStatus[bucket] = { error: String((error as { name?: string; $metadata?: { httpStatusCode?: number } }).name ?? error).slice(0, 80) };
+        bucketsStatus[bucket] = { error: String((error as { name?: string; Code?: string }).name ?? (error as { Code?: string }).Code ?? error).slice(0, 120) };
       }
     }
-    const probeKey = `diagnostic/${randomUUID()}.txt`;
-    try {
-      await client.send(new PutObjectCommand({ Bucket: 'passport', Key: probeKey, Body: Buffer.from('diagnostic bvrm'), ContentType: 'text/plain' }));
-      try { await client.send(new DeleteObjectCommand({ Bucket: 'passport', Key: probeKey })); } catch { /* suppression non permise */ }
-      return { configured: true, buckets: bucketsStatus, writeTest: 'reussi' };
-    } catch (error) {
-      return { configured: true, buckets: bucketsStatus, writeTest: { error: String((error as { name?: string }).name ?? error).slice(0, 120) } };
-    }
+    return { configured: true, buckets: bucketsStatus };
   } finally {
     client.destroy();
   }
