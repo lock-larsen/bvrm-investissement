@@ -74,7 +74,7 @@ export default function SignupForm({
         setError(
           typeof message === "string"
             ? message
-            : "La pièce n’a pas pu être déposée. Réessayez.",
+            : "La pièce n’a pas pu être enregistrée. Vérifiez votre connexion et réessayez.",
         );
         return;
       }
@@ -418,6 +418,14 @@ export default function SignupForm({
             <p role="status">
               Votre adresse e-mail a été confirmée avec succès. Vous allez être redirigé vers la page de connexion…
             </p>
+            {error && (
+              <small role="alert" className="negative">{error}</small>
+            )}
+            {error && (
+              <Button type="button" disabled={busy} onClick={() => draft && upload(draft)} suppressHydrationWarning>
+                Réessayer l’envoi <ArrowRight size={16} />
+              </Button>
+            )}
           </>
         ) : (
           <>
