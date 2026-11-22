@@ -11,9 +11,12 @@ export async function GET() {
   try {
     const account = await investor();
     if (!account) return reply({ error: 'Connexion requise.' }, 401);
-    await account.run(db => [db`select bvrm.open_demo_wallet()`]);
+    await account.run(db => [
+      db`select bvrm.provision_user(${account.user.name}, ${account.user.email})`,
+      db`select bvrm.open_demo_wallet()`,
+    ]);
     const [[profile], [wallet], positions, orders, operations, documents, [kyc]] = await account.run(db => [
-      db`select full_name,phone,country from bvrm.users`,
+      db`select full_name,phone,country,onboarding_completed_at from bvrm.users`,
       db`select available,reserved from bvrm.demo_wallet`,
       db`select code,available,reserved from bvrm.demo_position where available+reserved>0 order by code`,
       db`select id,code,side,order_type,quantity,unit_price,gross,fee,status,created_at from bvrm.demo_order order by created_at desc limit 100`,
@@ -22,7 +25,7 @@ export async function GET() {
       db`select status, submitted_at from bvrm.kyc_case`,
     ]);
     return reply({
-      profile: profile ?? { full_name: '', phone: null, country: null },
+      profile: profile ?? { full_name: '', phone: null, country: null, onboarding_completed_at: null },
       wallet: wallet ?? { available: '0', reserved: '0' },
       positions: positions ?? [],
       orders: orders ?? [],
