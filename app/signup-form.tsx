@@ -23,7 +23,7 @@ type Identity = {
   country: string;
   identity: string;
 };
-type Step = "identity" | "password" | "code" | "upload" | "done";
+type Step = "identity" | "password" | "code" | "upload";
 
 export default function SignupForm({
   verifiedEmail,
@@ -74,7 +74,7 @@ export default function SignupForm({
         setError(
           typeof message === "string"
             ? message
-            : "La pièce n’a pas pu être déposée. Réessayez.",
+            : "La pièce n’a pas pu être enregistrée. Vérifiez votre connexion et réessayez.",
         );
         return;
       }
@@ -410,18 +410,6 @@ export default function SignupForm({
               </Form>
             )}
           </Formik>
-        ) : step === "done" ? (
-          <>
-            <ShieldCheck size={40} className="positive" />
-            <h2>Compte créé.</h2>
-            <p>
-              Votre adresse e-mail est confirmée. Votre dossier de démonstration
-              a été déposé et reste en attente de contrôle.
-            </p>
-            <Button onClick={() => window.location.assign("/espace")} suppressHydrationWarning>
-              Explorer mon espace <ArrowRight size={16} />
-            </Button>
-          </>
         ) : step === "upload" ? (
           <>
             <ShieldCheck size={40} className="positive" />
@@ -430,6 +418,14 @@ export default function SignupForm({
             <p role="status">
               Votre adresse e-mail a été confirmée avec succès. Vous allez être redirigé vers la page de connexion…
             </p>
+            {error && (
+              <small role="alert" className="negative">{error}</small>
+            )}
+            {error && (
+              <Button type="button" disabled={busy} onClick={() => draft && upload(draft)} suppressHydrationWarning>
+                Réessayer l’envoi <ArrowRight size={16} />
+              </Button>
+            )}
           </>
         ) : (
           <>

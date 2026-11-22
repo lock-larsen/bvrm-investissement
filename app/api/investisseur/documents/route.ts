@@ -5,7 +5,6 @@ import { readBody, sameOrigin } from '../../../../lib/body';
 import { countries, identityTypes, maxDocumentSize } from '../../../../lib/onboarding';
 
 const buckets = new Set(['identity-card', 'passport', 'residence-card', 'selfie', 'address-proof', 'bank-statement', 'payment-proof']);
-const identityKinds = new Set(['identity-card', 'passport', 'residence-card']);
 const reply = (body: unknown, status: number) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 function mime(bytes: Buffer) {
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
       return reply({ error: 'Format de fichier invalide.' }, 415);
     }
     const frontKey=randomUUID(), backKey=requiresBack?randomUUID():null;
-    const bucket = identityKinds.has(kind) ? 'identity-document' : kind;
+    const bucket = kind;
     if (onboarding) await account.run(db => [
       db`insert into bvrm.users(user_id,full_name,first_name,last_name,phone,email) values(${account.user.id},${name},${firstName},${lastName},${phone},${account.user.email})
         on conflict (user_id) do update set email=excluded.email, full_name=excluded.full_name,
