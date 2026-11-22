@@ -40,7 +40,6 @@ export default async function InvestorPage({
         <a href="/">Retour à l’accueil</a>
       </main>
     );
-  if (state === "incomplete") redirect("/inscription");
   const { titre } = await searchParams;
   return (
     <Site
