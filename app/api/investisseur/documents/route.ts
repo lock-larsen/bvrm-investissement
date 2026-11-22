@@ -65,25 +65,25 @@ export async function POST(request: Request) {
     const bucket = kind;
     let stage = 'ecriture postgres (donnees de compte)';
     if (onboarding) await account.run(db => [
-      db`insert into bvrm.users(user_id,full_name,first_name,last_name,phone,email) values(${account.user.id},${name},${firstName},${lastName},${phone},${account.user.email})
+      db`insert into bvrm.users(user_id,full_name,first_name,last_name,phone,email) values(${account.user.id}::uuid,${name},${firstName},${lastName},${phone},${account.user.email})
         on conflict (user_id) do update set email=excluded.email, full_name=excluded.full_name,
           first_name=excluded.first_name, last_name=excluded.last_name, phone=excluded.phone
         where bvrm.users.user_type='standard' and bvrm.users.onboarding_completed_at is null`,
     ]);
     stage = 'ecriture postgres (documents)';
     const savedDocs = await account.run(db => onboarding ? [
-      db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')) on conflict do nothing`,
+      db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')::uuid) on conflict do nothing`,
       db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
-        select current_setting('bvrm.user_id'),${kind},${frontKey},${frontType},${frontFile.size}
-        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
+        select current_setting('bvrm.user_id')::uuid,${kind},${frontKey},${frontType},${frontFile.size}
+        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')::uuid) < 30 returning id`,
       ...(requiresBack && backKey && backFile instanceof File && backType ? [db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
-        select current_setting('bvrm.user_id'),${kind},${backKey},${backType},${backFile.size}
-        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`] : []),
+        select current_setting('bvrm.user_id')::uuid,${kind},${backKey},${backType},${backFile.size}
+        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')::uuid) < 30 returning id`] : []),
     ] : [
-      db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')) on conflict do nothing`,
+      db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')::uuid) on conflict do nothing`,
       db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
-        select current_setting('bvrm.user_id'),${kind},${frontKey},${frontType},${frontFile.size}
-        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')) < 30 returning id`,
+        select current_setting('bvrm.user_id')::uuid,${kind},${frontKey},${frontType},${frontFile.size}
+        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')::uuid) < 30 returning id`,
     ]);
     const frontDoc=savedDocs[1]?.[0], backDoc=requiresBack?savedDocs[2]?.[0]:null;
     if (!frontDoc || (requiresBack && !backDoc)) return reply({ error: 'Limite de pièces atteinte.' }, 409);

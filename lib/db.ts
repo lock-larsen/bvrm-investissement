@@ -99,7 +99,7 @@ export async function accountState(
   account: NonNullable<Awaited<ReturnType<typeof sessionAccount>>>,
 ) {
   const [[profile]] = await account.run((db) => [
-    db`select user_type, onboarding_completed_at from bvrm.users where user_id=${account.user.id}`,
+    db`select user_type, onboarding_completed_at from bvrm.users where user_id=${account.user.id}::uuid`,
   ]);
   if (!profile) return "incomplete";
   return profile.user_type === "admin"
