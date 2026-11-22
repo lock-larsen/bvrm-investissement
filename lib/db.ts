@@ -37,7 +37,7 @@ export class DatabaseUnavailableError extends Error {
   }
 }
 
-async function connect() {
+export async function connect() {
   const db = database();
   try {
     return await db.connect();
