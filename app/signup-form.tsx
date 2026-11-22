@@ -22,7 +22,6 @@ type Identity = {
   email: string;
   country: string;
   identity: string;
-  consent: boolean;
 };
 type Step = "identity" | "password" | "code" | "upload" | "done";
 
@@ -51,7 +50,6 @@ export default function SignupForm({
     body.set("phone", values.phone.trim());
     body.set("country", values.country);
     body.set("kind", identityTypes[values.identity] ?? "");
-    body.set("consent", String(values.consent));
     const requiresBack = values.identity !== "Passeport";
     if (!frontFile.current || (requiresBack && !backFile.current)) {
       setError(requiresBack ? "Sélectionnez le recto et le verso de votre pièce." : "Sélectionnez la page d’identité de votre passeport.");
@@ -226,7 +224,6 @@ export default function SignupForm({
                 email: verifiedEmail ?? "",
                 country: "CI",
                 identity: "",
-                consent: false,
               }
             }
             validationSchema={Yup.object({
@@ -253,10 +250,6 @@ export default function SignupForm({
                 .required("E-mail requis."),
               identity: Yup.string().required(
                 "Sélectionnez votre pièce d’identité.",
-              ),
-              consent: Yup.boolean().oneOf(
-                [true],
-                "Votre accord est nécessaire.",
               ),
             }).test(
               "full-name-length",
@@ -407,15 +400,6 @@ export default function SignupForm({
                   Un selfie de contrôle peut être demandé. N’utilisez pas de
                   document réel dans cette démonstration.
                 </small>
-                <label className="checkbox">
-                  <Field name="consent" type="checkbox" /> J’accepte les
-                  conditions et reconnais le risque de perte en capital.
-                </label>
-                <ErrorMessage
-                  name="consent"
-                  component="small"
-                  className="negative"
-                />
                 {error && (
                   <small role="alert" className="negative">
                     {error}
@@ -463,9 +447,9 @@ export default function SignupForm({
               </Button>
             )}
             {!busy && (
-              <a className="link" href="/inscription">
-                Sélectionner une autre pièce
-              </a>
+              <button type="button" className="link" onClick={() => { setError(""); setStep("identity"); }}>
+                Corriger mes informations ou remplacer ma pièce
+              </button>
             )}
           </>
         ) : (

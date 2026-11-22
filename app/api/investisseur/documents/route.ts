@@ -39,8 +39,8 @@ export async function POST(request: Request) {
     const name=`${firstName} ${lastName}`;
     if (onboarding && (firstName.length < 1 || firstName.length > 80 || lastName.length < 1 || lastName.length > 80 || name.length > 120 ||
       !/^\+[1-9][0-9]{7,14}$/.test(phone) || typeof country !== 'string' ||
-      !Object.hasOwn(countries, country) || !Object.values(identityTypes).some(v => v === kind) || form.get('consent') !== 'true')) {
-      return reply({ error: 'Vérifiez vos noms, le téléphone, le pays, le type de pièce et votre accord.' }, 400);
+      !Object.hasOwn(countries, country) || !Object.values(identityTypes).some(v => v === kind))) {
+      return reply({ error: 'Vérifiez vos noms, le téléphone, le pays et le type de pièce.' }, 400);
     }
     const requiresBack=onboarding && kind!=='passport';
     const frontFile=onboarding?form.get('frontFile'):form.get('file');
@@ -96,7 +96,8 @@ export async function POST(request: Request) {
       ] : [db`update bvrm.document set status='quarantined' where id=${frontDoc.id}::uuid`]);
       const result=onboarding?results[1]:null;
       if (onboarding && !result?.[0]?.complete) throw Error('Onboarding incomplete');
-    } catch (error) {
+    } catch {
+      console.error(`[onboarding] échec pendant ${stage}`);
       await account.run(db => [db`update bvrm.document set status='rejected' where id in (${frontDoc.id}::uuid,${backDoc?.id ?? frontDoc.id}::uuid) and status='pending'`]).catch(() => {});
       return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
     } finally {
@@ -104,6 +105,7 @@ export async function POST(request: Request) {
     }
     return reply(onboarding ? { id: frontDoc.id, onboardingComplete: true } : { id: frontDoc.id }, 201);
   } catch {
+    console.error('[documents] échec de traitement du dépôt');
     return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
   }
 }

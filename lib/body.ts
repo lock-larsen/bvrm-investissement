@@ -22,6 +22,6 @@ export async function readBody(request: Request, limit: number): Promise<Uint8Ar
 }
 
 export function sameOrigin(request: Request) {
-  const configured = process.env.APP_ORIGIN;
+  const configured = process.env.APP_ORIGIN || new URL(request.url).origin;
   return !!configured && request.headers.get('origin') === configured;
 }
