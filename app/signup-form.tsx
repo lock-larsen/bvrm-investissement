@@ -157,17 +157,10 @@ export default function SignupForm({
           setError("Ce code est incorrect ou expiré.");
           return;
         }
-        const password = temporaryPassword.current;
         temporaryPassword.current = "";
-        const login = await authRequest("sign-in/email", {
-          email,
-          password,
-        }).catch(() => null);
-        if (!login?.ok) {
-          window.location.assign("/connexion");
-          return;
-        }
-        await upload(draft);
+        // Rediriger vers la page de connexion après confirmation de l'email
+        window.location.assign("/connexion");
+        return;
       }
     } catch {
       setError("Service indisponible. Réessayez dans un instant.");
@@ -264,7 +257,7 @@ export default function SignupForm({
               <Form>
                 <h2>Ouvrir mon compte titres</h2>
                 <span className="form-badge">ÉTAPE 1 / 2 · VOTRE IDENTITÉ</span>
-                
+
                 <label>
                   Prénoms
                   <Field
@@ -300,7 +293,7 @@ export default function SignupForm({
                       const next = event.target.value as keyof typeof countries;
                       const previousPrefix =
                         phonePrefixes[
-                          values.country as keyof typeof countries
+                        values.country as keyof typeof countries
                         ] ?? "";
                       const nextPrefix = phonePrefixes[next];
                       const current = values.phone;
@@ -495,8 +488,8 @@ export default function SignupForm({
                         ).length < 3
                           ? "Faible"
                           : passwordRequirements.every((rule) =>
-                                rule.test(password),
-                              )
+                            rule.test(password),
+                          )
                             ? "Forte"
                             : "Moyenne"}
                       </b>

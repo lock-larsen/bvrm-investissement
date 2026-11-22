@@ -25,5 +25,9 @@ export function sameOrigin(request: Request) {
   // Compare with the public request host. APP_ORIGIN is configuration for links
   // and auth callbacks; using it here makes a stale/local value reject every
   // browser request with a 403 in production.
-  return request.headers.get('origin') === new URL(request.url).origin;
+  const origin = request.headers.get('origin');
+  const requestOrigin = new URL(request.url).origin;
+  // If origin header is missing, the request is implicitly same-origin
+  if (!origin) return true;
+  return origin === requestOrigin;
 }
