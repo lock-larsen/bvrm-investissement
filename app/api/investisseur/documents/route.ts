@@ -60,12 +60,14 @@ export async function POST(request: Request) {
     }
     const frontKey=randomUUID(), backKey=requiresBack?randomUUID():null;
     const bucket = kind;
+    let stage = 'ecriture postgres (donnees de compte)';
     if (onboarding) await account.run(db => [
       db`insert into bvrm.users(user_id,full_name,first_name,last_name,phone,email) values(${account.user.id},${name},${firstName},${lastName},${phone},${account.user.email})
         on conflict (user_id) do update set email=excluded.email, full_name=excluded.full_name,
           first_name=excluded.first_name, last_name=excluded.last_name, phone=excluded.phone
         where bvrm.users.user_type='standard' and bvrm.users.onboarding_completed_at is null`,
     ]);
+    stage = 'ecriture postgres (documents)';
     const savedDocs = await account.run(db => onboarding ? [
       db`insert into bvrm.kyc_case(user_id) values(current_setting('bvrm.user_id')) on conflict do nothing`,
       db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
@@ -83,7 +85,7 @@ export async function POST(request: Request) {
     const frontDoc=savedDocs[1]?.[0], backDoc=requiresBack?savedDocs[2]?.[0]:null;
     if (!frontDoc || (requiresBack && !backDoc)) return reply({ error: 'Limite de pièces atteinte.' }, 409);
     const client = new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true });
-    let stage = 'stockage';
+    stage = 'stockage S3';
     try {
       const uploads=[client.send(new PutObjectCommand({ Bucket: bucket, Key: frontKey, Body: frontBytes, ContentType: frontType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' }))];
       if(requiresBack && backKey && backBytes && backType) uploads.push(client.send(new PutObjectCommand({ Bucket: bucket, Key: backKey, Body: backBytes, ContentType: backType, ContentDisposition: 'attachment', CacheControl: 'private, no-store' })));
@@ -95,16 +97,16 @@ export async function POST(request: Request) {
       ] : [db`update bvrm.document set status='quarantined' where id=${frontDoc.id}::uuid`]);
       const result=onboarding?results[1]:null;
       if (onboarding && !result?.[0]?.complete) throw Error('Onboarding incomplete');
-    } catch {
-      console.error(`[onboarding] échec pendant ${stage}`);
+    } catch (error) {
+      console.error(`[documents] [${account.user.id}] échec pendant ${stage}`, error);
       await account.run(db => [db`update bvrm.document set status='rejected' where id in (${frontDoc.id}::uuid,${backDoc?.id ?? frontDoc.id}::uuid) and status='pending'`]).catch(() => {});
       return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
     } finally {
       client.destroy();
     }
     return reply(onboarding ? { id: frontDoc.id, onboardingComplete: true } : { id: frontDoc.id }, 201);
-  } catch {
-    console.error('[documents] échec de traitement du dépôt');
+  } catch (error) {
+    console.error('[documents] échec de traitement du dépôt', error);
     return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
   }
 }

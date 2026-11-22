@@ -31,6 +31,7 @@ export default function SignupForm({
   verifiedEmail?: string;
 }) {
   const [step, setStep] = useState<Step>("identity");
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [draft, setDraft] = useState<Identity>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,7 +68,8 @@ export default function SignupForm({
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.onboardingComplete !== true) {
         if (response.status === 401) {
-          window.location.assign("/connexion");
+          setError("Votre session de vérification a expiré. Utilisez le bouton ci-dessous pour vous reconnecter et reprendre le dépôt de votre pièce.");
+          setSessionExpired(true);
           return;
         }
         const message = result?.error;
@@ -421,10 +423,15 @@ export default function SignupForm({
             {error && (
               <small role="alert" className="negative">{error}</small>
             )}
-            {error && (
+            {error && !sessionExpired && (
               <Button type="button" disabled={busy} onClick={() => draft && upload(draft)} suppressHydrationWarning>
                 Réessayer l’envoi <ArrowRight size={16} />
               </Button>
+            )}
+            {sessionExpired && (
+              <a className="button" href="/connexion" suppressHydrationWarning>
+                Retour à la connexion <ArrowRight size={16} />
+              </a>
             )}
           </>
         ) : (
