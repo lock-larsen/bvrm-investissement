@@ -22,6 +22,8 @@ export async function readBody(request: Request, limit: number): Promise<Uint8Ar
 }
 
 export function sameOrigin(request: Request) {
-  const configured = process.env.APP_ORIGIN || new URL(request.url).origin;
-  return !!configured && request.headers.get('origin') === configured;
+  // Compare with the public request host. APP_ORIGIN is configuration for links
+  // and auth callbacks; using it here makes a stale/local value reject every
+  // browser request with a 403 in production.
+  return request.headers.get('origin') === new URL(request.url).origin;
 }
