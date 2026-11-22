@@ -15,7 +15,9 @@ export async function verifiedUser() {
   if (!provider) return null;
 
   try {
-    const { data } = await provider.getSession();
+    const { data } = await provider.getSession({
+      query: { disableCookieCache: 'true' },
+    });
     const user = data?.user;
     return user &&
       typeof user.id === 'string' &&

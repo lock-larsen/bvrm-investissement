@@ -46,7 +46,37 @@ async function storageProbe() {
   }
 }
 
-export async function GET() {
+function maskEmail(email: string) {
+  const [local, domain] = email.split('@');
+  return `${local.slice(0, 2)}\u2026@${domain}`;
+}
+
+async function sessionProbe() {
+  const { auth } = await import('../../../lib/auth');
+  const provider = auth();
+  if (!provider) return { configured: false };
+  const read = ({ data, error }: { data: unknown; error: unknown }) => {
+    const user = (data as { user?: { id?: unknown; email?: unknown; emailVerified?: unknown } } | null)?.user;
+    return {
+      sessionTrouvee: !error && typeof user?.id === 'string',
+      emailVerifie: user?.emailVerified === true,
+      email: typeof user?.email === 'string' ? maskEmail(user.email) : null,
+      erreur: error ? String((error as { message?: string }).message ?? error).slice(0, 120) : null,
+    };
+  };
+  try {
+    const [cache, direct] = await Promise.all([
+      provider.getSession() as Promise<{ data: unknown; error: unknown }>,
+      provider.getSession({ query: { disableCookieCache: 'true' } }) as Promise<{ data: unknown; error: unknown }>,
+    ]);
+    return { configured: true, cacheCookie: read(cache), interrogationDirecteNeonAuth: read(direct) };
+  } catch (error) {
+    return { configured: true, error: String((error as Error).message ?? error).slice(0, 200) };
+  }
+}
+
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get('probe') === 'session') return reply(await sessionProbe());
   const sslmode = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).searchParams.get('sslmode') : null;
   return reply({
     env: {
@@ -61,5 +91,6 @@ export async function GET() {
     },
     database: await databaseProbe(),
     storage: await storageProbe(),
+    session: await sessionProbe(),
   });
 }
