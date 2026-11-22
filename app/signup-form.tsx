@@ -23,7 +23,7 @@ type Identity = {
   country: string;
   identity: string;
 };
-type Step = "identity" | "password" | "code" | "upload" | "done";
+type Step = "identity" | "password" | "code" | "upload";
 
 export default function SignupForm({
   verifiedEmail,
@@ -410,18 +410,6 @@ export default function SignupForm({
               </Form>
             )}
           </Formik>
-        ) : step === "done" ? (
-          <>
-            <ShieldCheck size={40} className="positive" />
-            <h2>Compte créé.</h2>
-            <p>
-              Votre adresse e-mail est confirmée. Votre dossier de démonstration
-              a été déposé et reste en attente de contrôle.
-            </p>
-            <Button onClick={() => window.location.assign("/espace")} suppressHydrationWarning>
-              Explorer mon espace <ArrowRight size={16} />
-            </Button>
-          </>
         ) : step === "upload" ? (
           <>
             <ShieldCheck size={40} className="positive" />
