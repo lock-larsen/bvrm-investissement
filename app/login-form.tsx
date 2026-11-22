@@ -6,6 +6,7 @@ import { ArrowRight, CircleAlert, CircleCheck, Eye, EyeOff, ShieldCheck, X } fro
 import { Button } from '../components/ui/button';
 import MobilePaymentLogos from '../components/mobile-payment-logos';
 import { authRequest, authSession } from './account-client';
+import { isStrongPassword } from '../lib/onboarding';
 
 const labels = { login: 'Se connecter', verify: 'Vérifier mon e-mail', forgot: 'Recevoir un code', reset: 'Réinitialiser le mot de passe' };
 type Mode = keyof typeof labels;
@@ -63,6 +64,11 @@ export default function LoginForm() {
         if (!result.ok && result.code !== 'USER_NOT_FOUND') throw Error();
         change('reset', 'Si un compte correspond à cette adresse, un code a été envoyé.');
       } else {
+        if (!isStrongPassword(password)) {
+          feedback('Le nouveau mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.', true);
+          setBusy(false);
+          return;
+        }
         const result = await authRequest('email-otp/reset-password', { email: address, otp, password });
         if (!result.ok) { feedback('Réinitialisation impossible. Vérifiez le code ou demandez-en un nouveau.', true); setBusy(false); return; }
         change('login', 'Mot de passe réinitialisé. Reconnectez-vous.');
@@ -87,7 +93,7 @@ export default function LoginForm() {
         <h2>{mode === 'login' ? 'Connexion' : labels[mode]}</h2>
         <label>Adresse e-mail<input type="email" required maxLength={254} autoComplete="email" placeholder="vous@exemple.com" value={email} onChange={e => setEmail(e.target.value)} suppressHydrationWarning /></label>
         {(mode === 'verify' || mode === 'reset') && <label>Code reçu par e-mail<input name="otp" required pattern="[0-9]{6}" inputMode="numeric" autoComplete="one-time-code" maxLength={6} suppressHydrationWarning /></label>}
-        {(mode === 'login' || mode === 'reset') && <label>{mode === 'reset' ? 'Nouveau mot de passe' : 'Mot de passe'}<div className="password-input-row"><input type={showPassword ? 'text' : 'password'} name="password" required minLength={mode === 'reset' ? 12 : undefined} maxLength={128} autoComplete={mode === 'reset' ? 'new-password' : 'current-password'} suppressHydrationWarning /><button type="button" className="password-toggle" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} suppressHydrationWarning>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>}
+        {(mode === 'login' || mode === 'reset') && <label>{mode === 'reset' ? 'Nouveau mot de passe' : 'Mot de passe'}<div className="password-input-row"><input type={showPassword ? 'text' : 'password'} name="password" required minLength={mode === 'reset' ? 8 : undefined} maxLength={128} aria-describedby={mode === 'reset' ? 'reset-password-requirements' : undefined} autoComplete={mode === 'reset' ? 'new-password' : 'current-password'} suppressHydrationWarning /><button type="button" className="password-toggle" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} suppressHydrationWarning>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>}
         {message && <p className={toastError ? 'login-error' : 'muted'} role={toastError ? 'alert' : 'status'}>{message}</p>}
         <Button type="submit" disabled={busy} suppressHydrationWarning>{busy ? 'Patientez…' : labels[mode]} <ArrowRight size={16} /></Button>
       </form>

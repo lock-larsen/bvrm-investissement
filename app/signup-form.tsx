@@ -40,7 +40,6 @@ export default function SignupForm({
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
-  const temporaryPassword = useRef("");
 
   async function upload(values: Identity) {
     const body = new FormData();
@@ -67,6 +66,10 @@ export default function SignupForm({
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.onboardingComplete !== true) {
+        if (response.status === 401) {
+          window.location.assign("/connexion");
+          return;
+        }
         const message = result?.error;
         setError(
           typeof message === "string"
@@ -145,7 +148,6 @@ export default function SignupForm({
           );
           return;
         }
-        temporaryPassword.current = password;
         setStep("code");
       } else if (step === "code") {
         const email = draft.email.trim();
@@ -154,10 +156,9 @@ export default function SignupForm({
           otp: values.get("otp"),
         });
         if (!result.ok) {
-          setError("Ce code est incorrect ou expiré.");
+          setError(result.status === 429 ? "Patientez avant de réessayer." : "Ce code est incorrect ou expiré.");
           return;
         }
-        temporaryPassword.current = "";
         // Après vérification email, procéder à l'upload des documents et l'onboarding
         await upload(draft);
         return;

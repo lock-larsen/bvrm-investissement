@@ -20,3 +20,8 @@ export const passwordRequirements = [
   { label: 'Un chiffre', test: (value: string) => /\d/.test(value) },
   { label: 'Un caractère spécial', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
 ];
+
+export function isStrongPassword(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 8 && value.length <= 128 &&
+    passwordRequirements.every((rule) => rule.test(value));
+}

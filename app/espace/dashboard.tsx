@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { stocks, bonds, fmt } from '../data';
 import { authRequest } from '../account-client';
-import { countries } from '../../lib/onboarding';
+import { countries, isStrongPassword } from '../../lib/onboarding';
 
 type Row = Record<string, string>;
 type Account = {
@@ -73,12 +73,13 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         e.preventDefault();
         const f = e.currentTarget, v = new FormData(f);
         run(async () => {
+          if (!isStrongPassword(String(v.get('next') ?? ''))) throw Error('Le nouveau mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.');
           if (!(await authRequest('change-password', { currentPassword: v.get('current'), newPassword: v.get('next'), revokeOtherSessions: true })).ok) throw Error('Vérifiez le mot de passe actuel et le nouveau mot de passe.');
           f.reset();
         }, 'Mot de passe modifié. Les autres sessions ont été fermées.', false);
       }}>
         <label>Mot de passe actuel<input type="password" name="current" required autoComplete="current-password" maxLength={128} /></label>
-        <label>Nouveau mot de passe<input type="password" name="next" required autoComplete="new-password" minLength={12} maxLength={128} /></label>
+        <label>Nouveau mot de passe<input type="password" name="next" required autoComplete="new-password" minLength={8} maxLength={128} /></label>
         <button className="text-button" disabled={busy}>Modifier</button> <a href="/connexion">Mot de passe oublié</a>
       </form>
     </section>
