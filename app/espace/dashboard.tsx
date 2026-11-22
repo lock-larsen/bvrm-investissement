@@ -25,6 +25,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [limit, setLimit] = useState(0);
   const [requestId, setRequestId] = useState('');
   const [kind, setKind] = useState('deposit');
+  const [idKind, setIdKind] = useState('identity-card');
   const quote = titles.find(t => t.code === code)?.price ?? 0;
   const gross = (orderType === 'market' ? quote : limit) * qty;
   async function load(signal?: AbortSignal) {
@@ -53,22 +54,39 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     event.preventDefault(); callback(new FormData(event.currentTarget));
   };
   if (!account) return <p role="status">{message || 'Chargement de votre espace…'}</p>;
+  if (!account.documents.length) return <>
+    <p role="status" aria-live="polite">{message}</p>
+    <button className="link" disabled={busy} onClick={() => run(async () => {
+      if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
+      window.location.replace('/connexion');
+    }, '', false)}>Se déconnecter</button>
+    <section className="panel" id="finalisation">
+      <h2>Finalisez l’ouverture de votre compte</h2>
+      <p>Dernière étape : déposez votre pièce d’identité. Une fois enregistrée, elle rejoint votre dossier et votre espace s’ouvre.</p>
+      <form onSubmit={form(v => run(async () => {
+        v.set('action', 'onboarding');
+        const r = await fetch('/api/investisseur/documents', { method: 'POST', body: v });
+        const result = await r.json().catch(() => null);
+        if (!r.ok || result?.onboardingComplete !== true) throw Error(result?.error || 'Le dépôt n’a pas pu être confirmé. Réessayez.');
+      }, 'Pièce déposée : ouverture finalisée. Ouverture de votre espace…'))}>
+        <label>Prénoms<input name="firstName" required minLength={1} maxLength={80} placeholder="Vos prénoms" /></label>
+        <label>Nom<input name="lastName" required minLength={1} maxLength={80} placeholder="Votre nom de famille" /></label>
+        <label>Pays de résidence<select name="country" defaultValue="CI" required>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Téléphone au format international<input name="phone" type="tel" required pattern="\+[1-9][0-9]{7,14}" maxLength={16} placeholder="+225…" defaultValue="+225" /></label>
+        <label>Type de pièce d’identité<select name="kind" value={idKind} onChange={e => setIdKind(e.target.value)} required>{['identity-card','passport','residence-card'].map(key => <option key={key} value={key}>{kinds[key]}</option>)}</select></label>
+        <label>Photo du recto<input name="frontFile" type="file" required accept="image/jpeg,image/png" /></label>
+        {idKind !== 'passport' && <label>Photo du verso<input name="backFile" type="file" required accept="image/jpeg,image/png" /></label>}
+        <small className="muted">Un selfie de contrôle peut être demandé. N’utilisez pas de document réel dans cette démonstration.</small>
+        <button className="text-button" disabled={busy}>Finaliser mon inscription</button>
+      </form>
+    </section>
+  </>;
   return <>
     <p role="status" aria-live="polite">{message}</p>
     <button className="link" disabled={busy} onClick={() => run(async () => {
       if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
       window.location.replace('/connexion');
     }, '', false)}>Se déconnecter</button>
-    {!account.profile.full_name && (
-      <section className="panel" id="finalisation">
-        <h2>Finalisez l’ouverture de votre compte</h2>
-        <p>
-          Il reste à déposer votre pièce d’identité (recto/verso ou passeport)
-          pour terminer votre inscription.
-        </p>
-        <a className="button" href="/inscription">Déposer ma pièce d’identité</a>
-      </section>
-    )}
     <div className="account-tabs"><a href="#profil">Profil</a><a href="#ordres">Ordres et portefeuille</a><a href="#operations">Dépôt et retrait</a><a href="#documents">Documents</a><a href="#releves">Relevés</a></div>
     <section className="panel" id="profil">
       <h2>Mon profil</h2><p>{account.email} · Adresse vérifiée</p>

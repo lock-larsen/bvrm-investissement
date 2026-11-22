@@ -13,7 +13,6 @@ export async function GET() {
     if (!account) return reply({ error: 'Connexion requise.' }, 401);
     await account.run(db => [db`select bvrm.open_demo_wallet()`]);
     const [[profile], [wallet], positions, orders, operations, documents, [kyc]] = await account.run(db => [
-      db`insert into bvrm.users(user_id, email) values(current_setting('bvrm.user_id'), ${account.user.email}) on conflict (user_id) do nothing`,
       db`select full_name,phone,country from bvrm.users`,
       db`select available,reserved from bvrm.demo_wallet`,
       db`select code,available,reserved from bvrm.demo_position where available+reserved>0 order by code`,
