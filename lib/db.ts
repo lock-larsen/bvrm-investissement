@@ -18,7 +18,7 @@ function database() {
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 10000,
   });
-  pool.on("error", () => {});
+  pool.on("error", () => { });
   return pool;
 }
 
@@ -101,9 +101,10 @@ export async function accountState(
   const [[profile]] = await account.run((db) => [
     db`select user_type, onboarding_completed_at from bvrm.users where user_id=${account.user.id}`,
   ]);
-  return profile?.user_type === "admin"
+  if (!profile) return "incomplete";
+  return profile.user_type === "admin"
     ? "admin"
-    : profile?.onboarding_completed_at
+    : profile.onboarding_completed_at
       ? "complete"
       : "incomplete";
 }

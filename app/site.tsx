@@ -108,7 +108,7 @@ function Chart({
       start +
       (end - start) * t +
       Math.sin(Math.PI * t) *
-        (Math.sin(i * 0.65 + seed) * 17 + Math.cos(i * 1.3) * 8)
+      (Math.sin(i * 0.65 + seed) * 17 + Math.cos(i * 1.3) * 8)
     );
   });
   const top = 30 + 40 * Math.floor((Math.min(30, ...vals) - 30) / 40);
@@ -342,7 +342,7 @@ export default function Site({
     setModal(true);
   }
   const total =
-      (orderType === "À cours limité" && limit ? limit : selected.price) * qty,
+    (orderType === "À cours limité" && limit ? limit : selected.price) * qty,
     fees = total * 0.013;
   async function submitOrder() {
     if (orderBusy) return;
@@ -422,6 +422,7 @@ export default function Site({
               placeholder="Rechercher une valeur, un code…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              suppressHydrationWarning
             />
           </label>
           <select
@@ -671,6 +672,7 @@ export default function Site({
             className="brand"
             onClick={() => nav("Accueil")}
             aria-label="BVRM Investissement accueil"
+            suppressHydrationWarning
           >
             <img
               className="brand-logo"
@@ -695,6 +697,7 @@ export default function Site({
                 key={p}
                 className={page === p ? "nav-active" : ""}
                 onClick={() => nav(p)}
+                suppressHydrationWarning
               >
                 {p}
               </button>
@@ -703,6 +706,7 @@ export default function Site({
           <Button
             className="nav-cta"
             onClick={() => nav("Ouverture de compte")}
+            suppressHydrationWarning
           >
             Ouvrir un compte <ArrowUpRight size={15} />
           </Button>
@@ -710,6 +714,7 @@ export default function Site({
             className="hamburger"
             aria-label="Ouvrir le menu"
             onClick={() => setMenu(!menu)}
+            suppressHydrationWarning
           >
             {menu ? <X /> : <Menu />}
           </button>
@@ -1123,7 +1128,7 @@ export default function Site({
       ) : (
         <main className="subpage">
           <div className="breadcrumb">
-            <button onClick={() => nav("Accueil")}>Accueil</button>
+            <button onClick={() => nav("Accueil")} suppressHydrationWarning>Accueil</button>
             <ChevronRight size={14} />
             {page}
           </div>
@@ -1267,6 +1272,7 @@ export default function Site({
                         type="email"
                         required
                         placeholder="vous@exemple.com"
+                        suppressHydrationWarning
                       />
                     </label>
                     <label>
@@ -1299,7 +1305,7 @@ export default function Site({
       )}
       <footer>
         <div className="footer-top">
-          <button className="brand" onClick={() => nav("Accueil")}>
+          <button className="brand" onClick={() => nav("Accueil")} suppressHydrationWarning>
             <img
               className="brand-logo"
               src="/logo-bvrm.jpg"
@@ -1313,11 +1319,11 @@ export default function Site({
           </button>
           <p>Investir ici. Construire demain.</p>
           <div>
-            <button onClick={() => nav("À propos")}>À propos</button>
-            <button onClick={() => window.location.assign("/espace#releves")}>
+            <button onClick={() => nav("À propos")} suppressHydrationWarning>À propos</button>
+            <button onClick={() => window.location.assign("/espace#releves")} suppressHydrationWarning>
               Relevés et attestations
             </button>
-            <button onClick={() => nav("Assistance")}>Assistance</button>
+            <button onClick={() => nav("Assistance")} suppressHydrationWarning>Assistance</button>
           </div>
         </div>
         <div className="footer-bottom">
@@ -1332,6 +1338,7 @@ export default function Site({
         className="floating-support"
         aria-label="Assistance"
         onClick={() => nav("Assistance")}
+        suppressHydrationWarning
       >
         <MessageCircle size={23} />
       </button>
@@ -1374,6 +1381,7 @@ export default function Site({
                 type="number"
                 min="1"
                 value={qty}
+                suppressHydrationWarning
                 onChange={(e) => setQty(Math.max(1, Number(e.target.value)))}
               />
             </label>
@@ -1394,6 +1402,7 @@ export default function Site({
                   type="number"
                   min="1"
                   required
+                  suppressHydrationWarning
                   value={limit}
                   onChange={(e) => setLimit(Number(e.target.value))}
                 />

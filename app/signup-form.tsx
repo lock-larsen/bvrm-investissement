@@ -158,8 +158,8 @@ export default function SignupForm({
           return;
         }
         temporaryPassword.current = "";
-        // Rediriger vers la page de connexion après confirmation de l'email
-        window.location.assign("/connexion");
+        // Après vérification email, procéder à l'upload des documents et l'onboarding
+        await upload(draft);
         return;
       }
     } catch {
@@ -264,6 +264,7 @@ export default function SignupForm({
                     name="firstName"
                     autoComplete="given-name"
                     placeholder="Vos prénoms"
+                    suppressHydrationWarning
                   />
                   <ErrorMessage
                     name="firstName"
@@ -277,6 +278,7 @@ export default function SignupForm({
                     name="lastName"
                     autoComplete="family-name"
                     placeholder="Votre nom de famille"
+                    suppressHydrationWarning
                   />
                   <ErrorMessage
                     name="lastName"
@@ -289,6 +291,7 @@ export default function SignupForm({
                   <Field
                     as="select"
                     name="country"
+                    suppressHydrationWarning
                     onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                       const next = event.target.value as keyof typeof countries;
                       const previousPrefix =
@@ -327,6 +330,7 @@ export default function SignupForm({
                       name="phone"
                       type="tel"
                       autoComplete="tel"
+                      suppressHydrationWarning
                       value={(() => {
                         const prefix = phonePrefixes[values.country as keyof typeof countries];
                         return prefix && values.phone.startsWith(prefix)
@@ -353,6 +357,7 @@ export default function SignupForm({
                     type="email"
                     placeholder="vous@exemple.com"
                     readOnly={!!verifiedEmail}
+                    suppressHydrationWarning
                   />
                   <ErrorMessage
                     name="email"
@@ -362,7 +367,7 @@ export default function SignupForm({
                 </label>
                 <label>
                   Pièce d’identité valide · obligatoire
-                  <Field as="select" name="identity" onChange={(event: ChangeEvent<HTMLSelectElement>) => { setFieldValue("identity", event.target.value); if (event.target.value === "Passeport") backFile.current = null; }}>
+                  <Field as="select" name="identity" suppressHydrationWarning onChange={(event: ChangeEvent<HTMLSelectElement>) => { setFieldValue("identity", event.target.value); if (event.target.value === "Passeport") backFile.current = null; }}>
                     <option value="">Choisir un document</option>
                     <option>CNI</option>
                     <option>Passeport</option>
@@ -398,7 +403,7 @@ export default function SignupForm({
                     {error}
                   </small>
                 )}
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" disabled={busy} suppressHydrationWarning>
                   Continuer <ArrowRight size={16} />
                 </Button>
               </Form>
@@ -412,38 +417,18 @@ export default function SignupForm({
               Votre adresse e-mail est confirmée. Votre dossier de démonstration
               a été déposé et reste en attente de contrôle.
             </p>
-            <Button onClick={() => window.location.assign("/espace")}>
+            <Button onClick={() => window.location.assign("/espace")} suppressHydrationWarning>
               Explorer mon espace <ArrowRight size={16} />
             </Button>
           </>
         ) : step === "upload" ? (
           <>
+            <ShieldCheck size={40} className="positive" />
             <h2>Adresse e-mail confirmée</h2>
             <span className="form-badge">ÉTAPE 2 / 2 · VOTRE COMPTE</span>
             <p role="status">
-              {busy ? "Envoi sécurisé de vos pièces…" : error}
+              Votre adresse e-mail a été confirmée avec succès. Vous allez être redirigé vers la page de connexion…
             </p>
-            {!busy && draft && (
-              <Button
-                type="button"
-                onClick={async () => {
-                  setBusy(true);
-                  setError("");
-                  try {
-                    await upload(draft);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                Réessayer l’envoi <ArrowRight size={16} />
-              </Button>
-            )}
-            {!busy && (
-              <button type="button" className="link" onClick={() => { setError(""); setStep("identity"); }}>
-                Corriger mes informations ou remplacer ma pièce
-              </button>
-            )}
           </>
         ) : (
           <>
@@ -469,8 +454,9 @@ export default function SignupForm({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         aria-describedby="password-requirements"
+                        suppressHydrationWarning
                       />
-                      <button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}>
+                      <button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} suppressHydrationWarning>
                         {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                       </button>
                     </div>
@@ -519,8 +505,9 @@ export default function SignupForm({
                         autoComplete="new-password"
                         value={passwordConfirmation}
                         onChange={(e) => setPasswordConfirmation(e.target.value)}
+                        suppressHydrationWarning
                       />
-                      <button type="button" className="password-toggle" onClick={() => setShowPasswordConfirmation((visible) => !visible)} aria-label={showPasswordConfirmation ? "Masquer la confirmation" : "Afficher la confirmation"}>
+                      <button type="button" className="password-toggle" onClick={() => setShowPasswordConfirmation((visible) => !visible)} aria-label={showPasswordConfirmation ? "Masquer la confirmation" : "Afficher la confirmation"} suppressHydrationWarning>
                         {showPasswordConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}
                       </button>
                     </div>
@@ -542,6 +529,7 @@ export default function SignupForm({
                       maxLength={6}
                       inputMode="numeric"
                       autoComplete="one-time-code"
+                      suppressHydrationWarning
                     />
                   </label>
                 </>
@@ -551,7 +539,7 @@ export default function SignupForm({
                   {error}
                 </small>
               )}
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" disabled={busy} suppressHydrationWarning>
                 {step === "password" ? "Envoyer le code" : "Vérifier le code"}{" "}
                 <ArrowRight size={16} />
               </Button>
@@ -562,11 +550,12 @@ export default function SignupForm({
                 className="link"
                 onClick={resend}
                 disabled={busy}
+                suppressHydrationWarning
               >
                 Renvoyer le code
               </button>
             )}
-            <a className="link" href="/connexion">
+            <a className="link" href="/connexion" suppressHydrationWarning>
               J’ai déjà un compte
             </a>
           </>

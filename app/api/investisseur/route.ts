@@ -1,4 +1,4 @@
-import { investor } from '../../../lib/db';
+import { investor, DatabaseUnavailableError } from '../../../lib/db';
 import { readBody, sameOrigin } from '../../../lib/body';
 import { countries } from '../../../lib/onboarding';
 
@@ -13,6 +13,7 @@ export async function GET() {
     if (!account) return reply({ error: 'Connexion requise.' }, 401);
     await account.run(db => [db`select bvrm.open_demo_wallet()`]);
     const [[profile], [wallet], positions, orders, operations, documents, [kyc]] = await account.run(db => [
+      db`insert into bvrm.users(user_id, email) values(current_setting('bvrm.user_id'), ${account.user.email}) on conflict (user_id) do nothing`,
       db`select full_name,phone,country from bvrm.users`,
       db`select available,reserved from bvrm.demo_wallet`,
       db`select code,available,reserved from bvrm.demo_position where available+reserved>0 order by code`,
@@ -32,7 +33,10 @@ export async function GET() {
       email: account.user.email,
     });
   } catch (error) {
-    console.error('Chargement de l’espace investisseur impossible.', error);
+    console.error("Chargement de l'espace investisseur impossible.", error);
+    if (error instanceof DatabaseUnavailableError) {
+      return reply({ error: 'Base de données temporairement indisponible.' }, 503);
+    }
     return reply({ error: 'Espace temporairement indisponible.' }, 503);
   }
 }
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
       if (!['deposit', 'withdrawal', 'certificate'].includes(kind)) return reply({}, 400);
       if (kind !== 'certificate' && (!Number.isSafeInteger(amount) || amount < (kind === 'deposit' ? 10000 : 1)
         || amount > 100000000 || !['mobile_money', 'bank'].includes(channel))) return reply({ error: 'Montant ou canal invalide.' }, 400);
-      const [,, rows] = await account.run(db => [
+      const [, , rows] = await account.run(db => [
         db`select bvrm.open_demo_wallet()`,
         db`select 1 from bvrm.demo_wallet for update`,
         db`insert into bvrm.operation_request(user_id,kind,amount,channel)
