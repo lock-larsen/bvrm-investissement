@@ -21,29 +21,34 @@ export async function readBody(request: Request, limit: number): Promise<Uint8Ar
   } finally { reader.releaseLock(); }
 }
 
+export function publicOrigin(request: Request) {
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const origin = new URL(request.url).origin;
+  const host = forwardedHost ?? request.headers.get('host');
+  if (!host) return origin;
+  const proto = forwardedProto ?? new URL(request.url).protocol.replace(':', '');
+  return `${proto}://${host}`;
+}
+
+function hasHostHeader(request: Request) {
+  return !!(request.headers.get('x-forwarded-host') ?? request.headers.get('host'));
+}
+
 export function sameOrigin(request: Request) {
-  // Compare with the public request host. APP_ORIGIN is configuration for links
-  // and auth callbacks; using it here makes a stale/local value reject every
-  // browser request with a 403 in production.
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return false;
+  const requestOrigin = publicOrigin(request).toLowerCase();
   const origin = request.headers.get('origin');
+  if (origin) return origin.trim().toLowerCase() === requestOrigin;
   const referer = request.headers.get('referer');
-  const requestOrigin = new URL(request.url).origin;
-
-  // If origin header is missing, the request is implicitly same-origin
-  if (!origin) return true;
-
-  // Check origin
-  if (origin === requestOrigin) return true;
-
-  // Also check referer as fallback (some browsers/proxies handle this differently)
   if (referer) {
     try {
       const refererOrigin = new URL(referer).origin;
-      if (refererOrigin === requestOrigin) return true;
+      if (refererOrigin.toLowerCase() === requestOrigin) return true;
+      if (hasHostHeader(request)) return false;
     } catch {
-      // Invalid referer URL, ignore
+      if (hasHostHeader(request)) return false;
     }
   }
-
-  return false;
+  return true;
 }

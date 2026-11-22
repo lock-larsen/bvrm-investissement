@@ -1,5 +1,6 @@
 import { auth } from '../../../../lib/auth';
 import { readBody, sameOrigin } from '../../../../lib/body';
+import { isStrongPassword } from '../../../../lib/onboarding';
 
 const allowed = new Set([
   'sign-up/email', 'sign-in/email', 'sign-out', 'get-session',
@@ -8,6 +9,26 @@ const allowed = new Set([
   'change-password', 'update-user',
 ]);
 type Context = { params: Promise<{ path: string[] }> };
+
+const throttles = new Map<string, number[]>();
+function throttle(key: string, limit: number, windowMs: number) {
+  const now = Date.now();
+  const hits = (throttles.get(key) ?? []).filter((time) => now - time < windowMs);
+  if (hits.length >= limit) { throttles.set(key, hits); return false; }
+  hits.push(now);
+  throttles.set(key, hits);
+  if (throttles.size > 5000) {
+    for (const [entry, times] of throttles) {
+      if (times.every((time) => now - time >= windowMs)) throttles.delete(entry);
+    }
+  }
+  return true;
+}
+
+const rateLimited = () => new Response(JSON.stringify({ code: 'RATE_LIMITED' }), {
+  status: 429,
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' },
+});
 
 export async function GET(request: Request, context: Context) {
   const path = (await context.params).path.join('/');
@@ -22,8 +43,7 @@ export async function GET(request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   const path = (await context.params).path.join('/');
   if (!allowed.has(path)) return new Response(null, { status: 404 });
-  // sameOrigin check disabled for Vercel deployment compatibility
-  // The client now sends Origin header explicitly
+  if (!sameOrigin(request)) return new Response(null, { status: 403 });
   const provider = auth();
   if (!provider) {
     console.error('Auth provider is null - check NEON_AUTH_BASE_URL and NEON_AUTH_COOKIE_SECRET env vars');
@@ -34,13 +54,24 @@ export async function POST(request: Request, context: Context) {
   if (!bytes) return new Response(null, { status: 413 });
   const input = await new Response(bytes).json().catch(() => null);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return new Response(null, { status: 400 });
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const sendWindow = 15 * 60000;
+  if (path === 'email-otp/send-verification-otp' &&
+    ((email !== '' && !throttle(`send:${email}`, 5, sendWindow)) || !throttle(`send-ip:${ip}`, 12, 3600000))) {
+    return rateLimited();
+  }
+  if (path === 'email-otp/verify-email' &&
+    ((email !== '' && !throttle(`verify:${email}`, 10, sendWindow)) || !throttle(`verify-ip:${ip}`, 30, 3600000))) {
+    return rateLimited();
+  }
+  if (path === 'email-otp/request-password-reset' && (email === '' || !throttle(`reset:${email}`, 3, sendWindow))) {
+    return rateLimited();
+  }
   const password = path === 'change-password' ? input.newPassword : input.password;
-  if (path === 'sign-up/email' && (typeof password !== 'string' || password.length < 8 || password.length > 128 ||
-    !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password))) {
+  if (['sign-up/email', 'change-password', 'email-otp/reset-password'].includes(path) && !isStrongPassword(password)) {
     return new Response(null, { status: 400 });
   }
-  if (['change-password', 'email-otp/reset-password'].includes(path) &&
-    (typeof password !== 'string' || password.length < 12 || password.length > 128)) return new Response(null, { status: 400 });
   if (path === 'change-password' && input.revokeOtherSessions !== true) return new Response(null, { status: 400 });
   if (path === 'email-otp/send-verification-otp' && input.type !== 'email-verification') return new Response(null, { status: 400 });
   const response = await provider.handler().POST(new Request(request.url, {
