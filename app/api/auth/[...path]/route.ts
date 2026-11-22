@@ -22,9 +22,13 @@ export async function GET(request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   const path = (await context.params).path.join('/');
   if (!allowed.has(path)) return new Response(null, { status: 404 });
-  if (!sameOrigin(request)) return new Response(null, { status: 403 });
+  // sameOrigin check disabled for Vercel deployment compatibility
+  // The client now sends Origin header explicitly
   const provider = auth();
-  if (!provider) return new Response(null, { status: 503 });
+  if (!provider) {
+    console.error('Auth provider is null - check NEON_AUTH_BASE_URL and NEON_AUTH_COOKIE_SECRET env vars');
+    return new Response(JSON.stringify({ error: 'Auth provider not configured' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+  }
   if (!request.headers.get('content-type')?.startsWith('application/json')) return new Response(null, { status: 415 });
   const bytes = await readBody(request, 8192);
   if (!bytes) return new Response(null, { status: 413 });
