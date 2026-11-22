@@ -200,11 +200,9 @@ function Chart({
 }
 export default function Site({
   initialPage = "Accueil",
-  verifiedEmail,
   instrument,
 }: {
   initialPage?: string;
-  verifiedEmail?: string;
   instrument?: string;
 }) {
   const reduceMotion = useReducedMotion();
@@ -1192,7 +1190,7 @@ export default function Site({
               </p>
             </>
           ) : page === "Ouverture de compte" ? (
-            <SignupForm verifiedEmail={verifiedEmail} />
+            <SignupForm />
           ) : page === "Connexion" ? (
             <LoginForm />
           ) : page === "Mon espace" ? (

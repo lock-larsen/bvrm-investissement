@@ -30,6 +30,7 @@ export async function GET() {
       documents: documents ?? [],
       kyc: kyc ?? null,
       email: account.user.email,
+      name: account.user.name,
     });
   } catch (error) {
     console.error("Chargement de l'espace investisseur impossible.", error);

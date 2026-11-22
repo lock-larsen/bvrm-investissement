@@ -23,7 +23,12 @@ export async function verifiedUser() {
       typeof user.id === 'string' &&
       typeof user.email === 'string' &&
       user.emailVerified === true
-      ? { id: user.id, email: user.email, emailVerified: true as const }
+      ? {
+        id: user.id,
+        email: user.email,
+        name: typeof user.name === 'string' ? user.name : '',
+        emailVerified: true as const,
+      }
       : null;
   } catch {
     return null;

@@ -7,7 +7,7 @@ import { countries, isStrongPassword } from '../../lib/onboarding';
 
 type Row = Record<string, string>;
 type Account = {
-  email: string; profile: Row; wallet: Row; positions: Row[]; orders: Row[];
+  email: string; name?: string; profile: Row; wallet: Row; positions: Row[]; orders: Row[];
   documents: Row[]; operations: Row[]; kyc?: Row;
 };
 const titles = [...stocks, ...bonds];
@@ -69,8 +69,8 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         const result = await r.json().catch(() => null);
         if (!r.ok || result?.onboardingComplete !== true) throw Error(result?.error || 'Le dépôt n’a pas pu être confirmé. Réessayez.');
       }, 'Pièce déposée : ouverture finalisée. Ouverture de votre espace…'))}>
-        <label>Prénoms<input name="firstName" required minLength={1} maxLength={80} placeholder="Vos prénoms" /></label>
-        <label>Nom<input name="lastName" required minLength={1} maxLength={80} placeholder="Votre nom de famille" /></label>
+        <label>Prénoms<input name="firstName" required minLength={1} maxLength={80} placeholder="Vos prénoms" defaultValue={account.name?.split(/\s+/)[0] ?? ''} /></label>
+        <label>Nom<input name="lastName" required minLength={1} maxLength={80} placeholder="Votre nom de famille" defaultValue={account.name?.split(/\s+/).slice(1).join(' ')} /></label>
         <label>Pays de résidence<select name="country" defaultValue="CI" required>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Téléphone au format international<input name="phone" type="tel" required pattern="\+[1-9][0-9]{7,14}" maxLength={16} placeholder="+225…" defaultValue="+225" /></label>
         <label>Type de pièce d’identité<select name="kind" value={idKind} onChange={e => setIdKind(e.target.value)} required>{['identity-card','passport','residence-card'].map(key => <option key={key} value={key}>{kinds[key]}</option>)}</select></label>
