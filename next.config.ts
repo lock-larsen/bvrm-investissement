@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   images: { unoptimized: true },
+  async redirects() {
+    return [
+      { source: "/compte", destination: "/connexion", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {
