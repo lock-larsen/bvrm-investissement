@@ -23,7 +23,7 @@ type Identity = {
   country: string;
   identity: string;
 };
-type Step = "identity" | "password" | "code" | "upload";
+type Step = "identity" | "password" | "code" | "upload" | "verifie";
 
 export default function SignupForm({
   verifiedEmail,
@@ -82,8 +82,7 @@ export default function SignupForm({
       }
       frontFile.current = null;
       backFile.current = null;
-      await authRequest("sign-out", {}).catch(() => null);
-      window.location.assign("/connexion");
+      window.location.assign("/espace");
     } catch {
       setError("Envoi indisponible. Réessayez dans un instant.");
     }
@@ -178,8 +177,8 @@ export default function SignupForm({
           setError(result.status === 429 ? "Patientez avant de réessayer." : "Ce code est incorrect ou expiré.");
           return;
         }
-        // Après vérification email, procéder à l'upload des documents et l'onboarding
-        await upload(draft);
+        window.setTimeout(() => window.location.assign("/connexion"), 5000);
+        setStep("verifie");
         return;
       }
     } catch {
@@ -227,7 +226,7 @@ export default function SignupForm({
         <MobilePaymentLogos />
       </div>
       <div className="panel form-panel">
-        {step === "identity" ? (
+        {step === "identity" || step === "verifie" ? (
           <Formik
             initialValues={
               draft ?? {
@@ -273,7 +272,26 @@ export default function SignupForm({
             )}
             onSubmit={start}
           >
-            {({ values, setFieldValue }) => (
+            {({ values, setFieldValue }) =>
+              step === "verifie" ? (
+              <div>
+                <ShieldCheck size={40} className="positive" />
+                <h2>Adresse e-mail confirmée</h2>
+                <span className="form-badge">ÉTAPE 2 / 2 · VOTRE COMPTE</span>
+                <p role="status">
+                  Votre compte est créé et votre adresse e-mail est confirmée.
+                  Dernière étape : connectez-vous pour déposer votre pièce
+                  d’identité et finaliser l’ouverture de votre compte.
+                </p>
+                <Button
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => window.location.assign("/connexion")}
+                >
+                  Aller à la connexion <ArrowRight size={16} />
+                </Button>
+              </div>
+            ) : (
               <Form>
                 <h2>Ouvrir mon compte titres</h2>
                 <span className="form-badge">ÉTAPE 1 / 2 · VOTRE IDENTITÉ</span>

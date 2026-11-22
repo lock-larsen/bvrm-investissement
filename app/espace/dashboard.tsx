@@ -59,6 +59,16 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
       if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
       window.location.replace('/connexion');
     }, '', false)}>Se déconnecter</button>
+    {!account.profile.full_name && (
+      <section className="panel" id="finalisation">
+        <h2>Finalisez l’ouverture de votre compte</h2>
+        <p>
+          Il reste à déposer votre pièce d’identité (recto/verso ou passeport)
+          pour terminer votre inscription.
+        </p>
+        <a className="button" href="/inscription">Déposer ma pièce d’identité</a>
+      </section>
+    )}
     <div className="account-tabs"><a href="#profil">Profil</a><a href="#ordres">Ordres et portefeuille</a><a href="#operations">Dépôt et retrait</a><a href="#documents">Documents</a><a href="#releves">Relevés</a></div>
     <section className="panel" id="profil">
       <h2>Mon profil</h2><p>{account.email} · Adresse vérifiée</p>
