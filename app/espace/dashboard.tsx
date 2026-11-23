@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ComponentType, type FormEvent } from 'react';
-import { FileText, FolderOpen, LifeBuoy, LogOut, TrendingUp, UserRound, Wallet } from 'lucide-react';
+import { FileText, FolderOpen, LayoutDashboard, LifeBuoy, LogOut, Menu, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
 import { stocks, bonds, fmt } from '../data';
 import { Button } from '../../components/ui/button';
 import { authRequest } from '../account-client';
@@ -12,23 +12,25 @@ type Account = {
   email: string; name?: string; profile: Row | null; wallet: Row; positions: Row[]; orders: Row[];
   documents: Row[]; operations: Row[];
 };
-type SectionId = 'profil' | 'ordres' | 'operations' | 'documents' | 'releves' | 'assistance';
+type SectionId = 'dashboard' | 'ordres' | 'operations' | 'documents' | 'releves' | 'assistance' | 'profil';
 const titles = [...stocks, ...bonds];
 const kinds = { 'identity-card': 'CNI', passport: 'Passeport', 'residence-card': 'Carte de séjour', selfie: 'Selfie de contrôle', 'address-proof': 'Justificatif de domicile', 'bank-statement': 'Relevé bancaire', 'payment-proof': 'Justificatif de paiement' };
 const status = { pending: 'En attente', executed: 'Exécuté', cancelled: 'Annulé', draft: 'Brouillon', submitted: 'Soumis', approved: 'Validé', rejected: 'Refusé', quarantined: 'En contrôle', accepted: 'Accepté' };
 const sections: { id: SectionId; label: string; icon: ComponentType<{ size?: number | string }> }[] = [
-  { id: 'profil', label: 'Profil et sécurité', icon: UserRound },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'ordres', label: 'Ordres et portefeuille', icon: TrendingUp },
   { id: 'operations', label: 'Dépôt et retrait', icon: Wallet },
   { id: 'documents', label: 'Documents', icon: FolderOpen },
   { id: 'releves', label: 'Relevés et attestations', icon: FileText },
   { id: 'assistance', label: 'Assistance', icon: LifeBuoy },
+  { id: 'profil', label: 'Profil et sécurité', icon: UserRound },
 ];
 const kycBadgeClass: Record<string, string> = { approved: 'approved', submitted: 'submitted', rejected: 'rejected' };
 
 export default function Dashboard({ instrument }: { instrument?: string }) {
   const [account, setAccount] = useState<Account>();
-  const [section, setSection] = useState<SectionId>(titles.some(t => t.code === instrument) ? 'ordres' : 'profil');
+  const [section, setSection] = useState<SectionId>(titles.some(t => t.code === instrument) ? 'ordres' : 'dashboard');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [side, setSide] = useState('buy');
@@ -72,7 +74,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   };
   const kycStatus = account?.profile?.kyc_status ?? 'draft';
   if (!account) return <p role="status">{message || 'Chargement de votre espace…'}</p>;
-  if (!account.profile?.registration_complete) return <>
+  if (!account.profile?.registration_complete) return <div className="dashboard-gate">
     <p role="status" aria-live="polite">{message}</p>
     <section className="panel" id="finalisation">
       <h2>Finalisez l’ouverture de votre compte</h2>
@@ -95,10 +97,10 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
       </form>
       <button className="link" disabled={busy} onClick={() => run(signOut, '', false)}>Se déconnecter</button>
     </section>
-  </>;
+    </div>;
   return (
     <div className="dashboard-shell">
-      <aside className="dashboard-sidebar">
+      <aside className={menuOpen ? 'dashboard-sidebar open' : 'dashboard-sidebar'}>
         <div className="dashboard-brand">
           <strong>{account.profile.full_name}</strong>
           <small>{account.email}</small>
@@ -108,7 +110,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         </div>
         <nav className="dashboard-nav" aria-label="Sections de l’espace investisseur">
           {sections.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={id === section ? 'active' : ''} onClick={() => setSection(id)} aria-current={id === section ? 'page' : undefined}>
+            <button key={id} className={id === section ? 'active' : ''} onClick={() => { setSection(id); setMenuOpen(false); }} aria-current={id === section ? 'page' : undefined}>
               <Icon size={17} /> {label}
             </button>
           ))}
@@ -118,7 +120,47 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         </button>
       </aside>
       <div className="dashboard-main">
+        <div className="dashboard-topbar">
+          <button className="dashboard-toggle" aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>
+            {menuOpen ? <X size={19} /> : <Menu size={19} />}
+          </button>
+          <span>{sections.find(s => s.id === section)?.label}</span>
+        </div>
+        {menuOpen && <button className="dashboard-backdrop" aria-label="Fermer le menu" onClick={() => setMenuOpen(false)} />}
         <p role="status" aria-live="polite">{message}</p>
+        {section === 'dashboard' && (() => {
+          const pendingOrders = account.orders.filter(o => o.status === 'pending').length;
+          const heldTitles = account.positions.reduce((n, p) => n + Number(p.available) + Number(p.reserved), 0);
+          return <>
+            <section className="panel dashboard-welcome">
+              <div>
+                <small className="eyebrow">ESPACE INVESTISSEUR</small>
+                <h2>Bonjour {account.profile.full_name}</h2>
+                <p>Vue d’ensemble de votre compte et de vos opérations.</p>
+              </div>
+              <span className={`kyc-badge ${kycBadgeClass[kycStatus] ?? ''}`}>Dossier : {status[kycStatus] ?? kycStatus}</span>
+            </section>
+            <div className="dashboard-stats">
+              <div className="stat-card"><small>Solde disponible</small><b>{fmt(Number(account.wallet.available))} FCFA</b></div>
+              <div className="stat-card"><small>Montant réservé</small><b>{fmt(Number(account.wallet.reserved))} FCFA</b></div>
+              <div className="stat-card"><small>Titres détenus</small><b>{fmt(heldTitles)}</b></div>
+              <div className="stat-card"><small>Ordres en cours</small><b>{pendingOrders}</b></div>
+              <div className="stat-card"><small>Pièces déposées</small><b>{account.documents.length}</b></div>
+              <div className="stat-card"><small>Demandes d’opération</small><b>{account.operations.length}</b></div>
+            </div>
+            <section className="panel">
+              <h2>Dernières opérations</h2>
+              {account.operations.slice(0, 4).map(o => <p key={o.id}>{o.kind === 'deposit' ? 'Dépôt' : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation'} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}{status[o.status] ?? o.status}</p>)}
+              {!account.operations.length && <p>Aucune opération enregistrée.</p>}
+            </section>
+            <div className="dashboard-quick">
+              <Button onClick={() => setSection('ordres')}>Passer un ordre</Button>
+              <Button onClick={() => setSection('operations')}>Recharger mon compte</Button>
+              <Button onClick={() => setSection('documents')}>Déposer une pièce</Button>
+              <Button onClick={() => setSection('releves')}>Télécharger mon relevé</Button>
+            </div>
+          </>;
+        })()}
         {section === 'profil' && (
           <section className="panel" id="profil">
             <h2>Mon profil</h2>

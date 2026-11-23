@@ -1124,12 +1124,12 @@ export default function Site({
           </main>
         </>
       ) : (
-        <main className="subpage">
-          <div className="breadcrumb">
+        <main className={page === "Mon espace" ? "dashpage" : "subpage"}>
+          {page !== "Mon espace" && <div className="breadcrumb">
             <button onClick={() => nav("Accueil")} suppressHydrationWarning>Accueil</button>
             <ChevronRight size={14} />
             {page}
-          </div>
+          </div>}
           {page === "Cotations" ? (
             <>
               {table}
