@@ -67,6 +67,7 @@ export async function POST(request: Request) {
     if (onboarding && identity) {
       try {
         await registerNewUser(account.user.id, identity);
+        await account.run(db => [db`update bvrm.users set first_name=${identity.firstName},last_name=${identity.lastName},phone=${identity.phone},country_code=${identity.country}`]);
       } catch (error) {
         console.error(`[documents] [${account.user.id}] enregistrement des données de compte impossible`, error);
         return reply({ error: 'Vérifiez vos noms, le téléphone et le pays.' }, 400);
