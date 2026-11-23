@@ -1,6 +1,10 @@
 import { auth } from '../../../../lib/auth';
 import { readBody, sameOrigin } from '../../../../lib/body';
-import { isStrongPassword } from '../../../../lib/onboarding';
+import { registerNewUser } from '../../../../lib/db';
+import { accountIdentity, isStrongPassword, type Identity } from '../../../../lib/onboarding';
+
+const isUuid = (value: unknown) =>
+  typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 
 const allowed = new Set([
   'sign-up/email', 'sign-in/email', 'sign-out', 'get-session',
@@ -74,9 +78,36 @@ export async function POST(request: Request, context: Context) {
   }
   if (path === 'change-password' && input.revokeOtherSessions !== true) return new Response(null, { status: 400 });
   if (path === 'email-otp/send-verification-otp' && input.type !== 'email-verification') return new Response(null, { status: 400 });
+  const identity = path === 'sign-up/email' ? accountIdentity(input as Record<string, unknown>) : null;
+  if (path === 'sign-up/email' && !identity) {
+    return new Response(JSON.stringify({ error: 'Vérifiez vos prénoms, nom, téléphone et pays.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' },
+    });
+  }
+  const body = identity
+    ? JSON.stringify({
+      name: `${identity.firstName} ${identity.lastName}`,
+      email: input.email,
+      password,
+    })
+    : bytes;
   const response = await provider.handler().POST(new Request(request.url, {
-    method: 'POST', headers: request.headers, body: bytes, signal: request.signal,
+    method: 'POST', headers: request.headers, body, signal: request.signal,
   }), context);
   response.headers.set('Cache-Control', 'private, no-store');
+  if (identity && response.ok) {
+    try {
+      const data = (await response.clone().json().catch(() => null)) as { user?: { id?: unknown } } | null;
+      const userId = data?.user?.id;
+      if (typeof userId === 'string' && isUuid(userId)) {
+        await registerNewUser(userId, identity);
+      } else {
+        console.error('[sign-up] identifiant utilisateur absent de la réponse Neon Auth ; l’enregistrement PostgreSQL se fera à la finalisation.');
+      }
+    } catch (error) {
+      console.error('[sign-up] enregistrement PostgreSQL impossible ; récupérable depuis la finalisation de l’espace.', error);
+    }
+  }
   return response;
 }

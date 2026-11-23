@@ -7,8 +7,8 @@ import { countries, isStrongPassword } from '../../lib/onboarding';
 
 type Row = Record<string, string>;
 type Account = {
-  email: string; name?: string; profile: Row; wallet: Row; positions: Row[]; orders: Row[];
-  documents: Row[]; operations: Row[]; kyc?: Row;
+  email: string; name?: string; profile: Row | null; wallet: Row; positions: Row[]; orders: Row[];
+  documents: Row[]; operations: Row[];
 };
 const titles = [...stocks, ...bonds];
 const kinds = { 'identity-card': 'CNI', passport: 'Passeport', 'residence-card': 'Carte de séjour', selfie: 'Selfie de contrôle', 'address-proof': 'Justificatif de domicile', 'bank-statement': 'Relevé bancaire', 'payment-proof': 'Justificatif de paiement' };
@@ -54,7 +54,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     event.preventDefault(); callback(new FormData(event.currentTarget));
   };
   if (!account) return <p role="status">{message || 'Chargement de votre espace…'}</p>;
-  if (!account.profile.onboarding_completed_at) return <>
+  if (!account.profile?.registration_complete) return <>
     <p role="status" aria-live="polite">{message}</p>
     <button className="link" disabled={busy} onClick={() => run(async () => {
       if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
@@ -62,7 +62,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     }, '', false)}>Se déconnecter</button>
     <section className="panel" id="finalisation">
       <h2>Finalisez l’ouverture de votre compte</h2>
-      <p>Dernière étape : déposez votre pièce d’identité. Une fois enregistrée, elle rejoint votre dossier et votre espace s’ouvre.</p>
+      <p>Dernière étape : déposez une pièce d’identité. Une fois enregistrée, elle rejoint votre dossier et votre espace s’ouvre.</p>
       <form onSubmit={form(v => run(async () => {
         v.set('action', 'onboarding');
         const r = await fetch('/api/investisseur/documents', { method: 'POST', body: v });
@@ -74,9 +74,8 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <label>Pays de résidence<select name="country" defaultValue="CI" required>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Téléphone au format international<input name="phone" type="tel" required pattern="\+[1-9][0-9]{7,14}" maxLength={16} placeholder="+225…" defaultValue="+225" /></label>
         <label>Type de pièce d’identité<select name="kind" value={idKind} onChange={e => setIdKind(e.target.value)} required>{['identity-card','passport','residence-card'].map(key => <option key={key} value={key}>{kinds[key]}</option>)}</select></label>
-        <label>Photo du recto<input name="frontFile" type="file" required accept="image/jpeg,image/png" /></label>
-        {idKind !== 'passport' && <label>Photo du verso<input name="backFile" type="file" required accept="image/jpeg,image/png" /></label>}
-        <small className="muted">Un selfie de contrôle peut être demandé. N’utilisez pas de document réel dans cette démonstration.</small>
+        <label>Photo de la pièce<input name="frontFile" type="file" required accept="image/jpeg,image/png" /></label>
+        <small className="muted">Une seule pièce suffit. Un justificatif complémentaire peut vous être demandé ensuite.</small>
         <button className="text-button" disabled={busy}>Finaliser mon inscription</button>
       </form>
     </section>
@@ -90,8 +89,9 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     <div className="account-tabs"><a href="#profil">Profil</a><a href="#ordres">Ordres et portefeuille</a><a href="#operations">Dépôt et retrait</a><a href="#documents">Documents</a><a href="#releves">Relevés</a></div>
     <section className="panel" id="profil">
       <h2>Mon profil</h2><p>{account.email} · Adresse vérifiée</p>
-      <form onSubmit={form(v => run(() => send({ action: 'profile', name: v.get('name'), phone: v.get('phone'), country: v.get('country') }), 'Profil mis à jour.'))}>
-        <label>Nom complet<input name="name" defaultValue={account.profile.full_name} required minLength={2} maxLength={120} /></label>
+      <form onSubmit={form(v => run(() => send({ action: 'profile', firstName: v.get('firstName'), lastName: v.get('lastName'), phone: v.get('phone'), country: v.get('country') }), 'Profil mis à jour.'))}>
+        <label>Prénoms<input name="firstName" defaultValue={account.profile.first_name} required minLength={1} maxLength={80} /></label>
+        <label>Nom<input name="lastName" defaultValue={account.profile.last_name} required minLength={1} maxLength={80} /></label>
         <label>Téléphone au format international<input name="phone" type="tel" defaultValue={account.profile.phone ?? ''} maxLength={16} placeholder="+225…" /></label>
         <label>Pays de résidence<select name="country" defaultValue={account.profile.country ?? ''} required><option value="" disabled>Choisir</option>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <button className="text-button" disabled={busy}>Enregistrer le profil</button>
@@ -112,11 +112,12 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
       </form>
     </section>
     <section className="panel" id="ordres">
-      <h2>Portefeuille simulé</h2>
+      <h2>Portefeuille</h2>
+      {Number(account.wallet.available) === 0 && Number(account.wallet.reserved) === 0 && <p>Votre compte espèces sera ouvert après validation de votre dossier.</p>}
       <p>Disponible : <strong>{fmt(Number(account.wallet.available))} FCFA</strong> · Réservé : {fmt(Number(account.wallet.reserved))} FCFA</p>
       {account.positions.map(p => <div className="holding" key={p.code}><b>{p.code}</b><span>{p.available} disponible(s) · {p.reserved} réservé(s)</span></div>)}
       {!account.positions.length && <p>Aucun titre détenu.</p>}
-      <h3>Passer un ordre de démonstration</h3>
+      <h3>Passer un ordre</h3>
       <form onChange={() => setRequestId('')} onSubmit={form(() => {
         const id = requestId || crypto.randomUUID();
         setRequestId(id);
@@ -146,7 +147,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     </section>
     <section className="panel" id="documents">
       <h2>Mes documents</h2>
-      <p>Dossier : {status[account.kyc?.status ?? 'draft']} · Utilisez uniquement des pièces fictives pour les essais.</p>
+      <p>Dossier : {status[account.profile?.kyc_status ?? 'draft']} · Utilisez uniquement des pièces fictives pour les essais.</p>
       <form onSubmit={form(v => run(async () => {
         const r = await fetch('/api/investisseur/documents', { method: 'POST', body: v });
         if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Dépôt indisponible.');

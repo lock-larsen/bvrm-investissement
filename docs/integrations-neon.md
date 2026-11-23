@@ -48,6 +48,14 @@
 
 **Vérifications.** 1. Build de production et TypeScript réussis. 2. Vérification npm du verrou (`npm ci --dry-run`) et contrôle de l’absence de secrets dans l’exemple. 3. Connexion native confirmée sur les deux branches : rôle limité, contexte RLS réinitialisé après transaction et 70 cotations sur `main`.
 
+## 09 — Restructuration de la base et inscription écrite dans les deux magasins
+
+**Description.** La base a été reprise à zéro (`db/db.sql`) : toutes les colonnes `user_id` sont en `uuid`, `bvrm.users` référence directement `neon_auth.user(id)` (RESTRICT), l'e-mail ne vit que dans Neon Auth et l'achèvement de l'inscription est calculé (`bvrm.account_status`) à partir de la pièce d'identité non refusée. Les anciennes migrations 002 à 006 sont obsolètes ; `db/migration.sql` fournit `bvrm.register_user` et `bvrm.account_status`.
+
+**Comment ça marche ?** À l'inscription, la route d'authentification valide les données d'identité (prénoms, nom, téléphone, pays, case « Autre pays » alignée sur le code `ZZ`), crée le compte Neon Auth, puis écrit le profil côté PostgreSQL via `bvrm.register_user` (idempotent, avec le contexte RLS `bvrm.user_id`), y compris le dossier KYC en brouillon. Un échec d'écriture n'empêche pas le compte Neon Auth et se répare à la finalisation de l'espace, qui rappelle `register_user` avant le dépôt. Le dépôt écrit d'abord l'objet S3 (`{user_id}/{object_key}`, bucket = type de pièce), puis la ligne `bvrm.document`, puis soumet le KYC ; plus aucune ligne fantôme sans objet stocké. L'espace lit `bvrm.account_status` ; le portefeuille espèces n'existe qu'après validation du dossier par le back-office.
+
+**Vérifications.** 1. `db/db.sql` et `db/migration.sql` rejoués sur PostgreSQL 18 (rôle applicatif limité, émulation Neon) : profil, KYC brouillon, pièce unique, soumission, `registration_complete` à vrai, isolation RLS d'un tiers. 2. TypeScript et build de production réussis. 3. Toutes les requêtes des routes espace et dépôt rejouées sous `bvrm_app` : profils, documents, opérations, support, refus du nom légal après soumission.
+
 ## 08 — Provisionnement du compte et déblocage de l’inscription
 
 **Description.** Depuis le déplacement du dépôt de pièce dans l’espace, la ligne `bvrm.users` n’était écrite qu’au dépôt, mais l’espace échouait avant d’afficher le formulaire d’ouverture : l’ouverture du portefeuille simulé (`bvrm.open_demo_wallet`) tombait sur la clé étrangère vers `bvrm.users` encore absente (erreur 23503 au chargement) et tout nouvel inscrit restait bloqué sur « Espace temporairement indisponible ». La conversion entre compte applicatif et identité Neon Auth est désormais formelle et typée.

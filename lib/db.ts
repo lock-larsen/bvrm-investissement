@@ -1,6 +1,7 @@
 import "server-only";
 import { Pool } from "pg";
 import { verifiedUser } from "./auth";
+import { isUuid, type Identity } from "./onboarding";
 
 let pool: InstanceType<typeof Pool> | undefined;
 function database() {
@@ -98,19 +99,39 @@ export async function sessionAccount() {
 export async function accountState(
   account: NonNullable<Awaited<ReturnType<typeof sessionAccount>>>,
 ) {
-  const [[profile]] = await account.run((db) => [
-    db`select user_type, onboarding_completed_at from bvrm.users where user_id=${account.user.id}::uuid`,
+  const [[status]] = await account.run((db) => [
+    db`select registration_complete from bvrm.account_status`,
   ]);
-  if (!profile) return "incomplete";
-  return profile.user_type === "admin"
-    ? "admin"
-    : profile.onboarding_completed_at
-      ? "complete"
-      : "incomplete";
+  return status?.registration_complete ? "complete" : "incomplete";
 }
 
 export async function investor() {
-  const account = await sessionAccount();
-  if (!account) return null;
-  return (await accountState(account)) === "admin" ? null : account;
+  return sessionAccount();
+}
+
+export async function registerNewUser(userId: string, identity: Identity) {
+  if (!isUuid(userId)) throw new Error("Neon Auth identifier is not a uuid");
+  const client = await connect();
+  let discard = false;
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL statement_timeout = '8s'");
+    await client.query("select set_config('bvrm.user_id', $1, true)", [userId]);
+    await client.query("select bvrm.register_user($1, $2, $3, $4)", [
+      identity.firstName,
+      identity.lastName,
+      identity.phone,
+      identity.country,
+    ]);
+    await client.query("COMMIT");
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      discard = true;
+    }
+    throw error;
+  } finally {
+    client.release(discard);
+  }
 }

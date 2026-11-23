@@ -60,6 +60,10 @@ export default function SignupForm() {
           name: `${draft.firstName.trim()} ${draft.lastName.trim()}`,
           email: draft.email.trim(),
           password,
+          firstName: draft.firstName.trim(),
+          lastName: draft.lastName.trim(),
+          phone: draft.phone.trim(),
+          country: draft.country,
         });
         if (!result.ok) {
           setError(
@@ -67,7 +71,9 @@ export default function SignupForm() {
               ? "Un compte existe déjà avec cette adresse. Connectez-vous avec son mot de passe."
               : result.status === 429
                 ? "Patientez avant de réessayer."
-                : "Impossible de poursuivre. Vérifiez votre adresse et le mot de passe.",
+                : result.status === 400
+                  ? "Impossible de poursuivre : vérifiez vos informations et le mot de passe."
+                  : "Impossible de poursuivre. Vérifiez votre adresse et le mot de passe.",
           );
           return;
         }

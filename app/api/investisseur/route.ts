@@ -4,34 +4,27 @@ import { countries } from '../../../lib/onboarding';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
-const countryCodes = Object.keys(countries);
 const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 
 export async function GET() {
   try {
     const account = await investor();
     if (!account) return reply({ error: 'Connexion requise.' }, 401);
-    await account.run(db => [
-      db`select bvrm.provision_user(${account.user.name}, ${account.user.email})`,
-      db`select bvrm.open_demo_wallet()`,
-    ]);
-    const [[profile], [wallet], positions, orders, operations, documents, [kyc]] = await account.run(db => [
-      db`select full_name,phone,country,onboarding_completed_at from bvrm.users`,
-      db`select available,reserved from bvrm.demo_wallet`,
-      db`select code,available,reserved from bvrm.demo_position where available+reserved>0 order by code`,
-      db`select id,code,side,order_type,quantity,unit_price,gross,fee,status,created_at from bvrm.demo_order order by created_at desc limit 100`,
-      db`select id,kind,amount,channel,status,created_at from bvrm.operation_request order by created_at desc limit 30`,
+    const [[profile], documents, [wallet], positions, orders, operations] = await account.run(db => [
+      db`select * from bvrm.account_status`,
       db`select id,kind,mime_type,byte_size,status,created_at from bvrm.document order by created_at desc limit 30`,
-      db`select status, submitted_at from bvrm.kyc_case`,
+      db`select available,reserved from bvrm.cash_account`,
+      db`select i.code,h.available,h.reserved from bvrm.holding h join bvrm.instrument i on i.id=h.instrument_id where h.available+h.reserved>0 order by i.code`,
+      db`select o.id,i.code,o.side,o.order_type,o.quantity,o.unit_price,o.gross,o.fee,o.status,o.created_at from bvrm.trade_order o join bvrm.instrument i on i.id=o.instrument_id order by o.created_at desc limit 100`,
+      db`select id,kind,amount,channel,status,created_at from bvrm.operation_request order by created_at desc limit 30`,
     ]);
     return reply({
-      profile: profile ?? { full_name: '', phone: null, country: null, onboarding_completed_at: null },
+      profile: profile ?? null,
       wallet: wallet ?? { available: '0', reserved: '0' },
-      positions: positions ?? [],
-      orders: orders ?? [],
-      operations: operations ?? [],
-      documents: documents ?? [],
-      kyc: kyc ?? null,
+      positions,
+      orders,
+      operations,
+      documents,
       email: account.user.email,
       name: account.user.name,
     });
@@ -55,12 +48,14 @@ export async function POST(request: Request) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({}, 400);
   try {
     if (body.action === 'profile') {
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (name.length < 2 || name.length > 120 || !countryCodes.includes(body.country) ||
-        typeof body.phone !== 'string' || (body.phone && !/^\+[1-9][0-9]{7,14}$/.test(body.phone))) {
-        return reply({ error: 'Vérifiez le nom, le pays et le numéro au format international.' }, 400);
+      const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : '';
+      const lastName = typeof body.lastName === 'string' ? body.lastName.trim() : '';
+      if (firstName.length < 1 || firstName.length > 80 || lastName.length < 1 || lastName.length > 80 ||
+        `${firstName} ${lastName}`.trim().length > 120 || !countries[body.country as keyof typeof countries] ||
+        typeof body.phone !== 'string' || !/^\+[1-9][0-9]{7,14}$/.test(body.phone)) {
+        return reply({ error: 'Vérifiez le prénom, le nom, le pays et le numéro au format international.' }, 400);
       }
-      await account.run(db => [db`update bvrm.users set full_name=${name},country=${body.country},phone=${body.phone || null},updated_at=now()`]);
+      await account.run(db => [db`update bvrm.users set first_name=${firstName},last_name=${lastName},country_code=${body.country},phone=${body.phone}`]);
     } else if (body.action === 'order') {
       if (!uuid(body.requestId) || typeof body.code !== 'string' || !/^[A-Z0-9.]{1,20}$/.test(body.code) ||
         !['buy', 'sell'].includes(body.side) || !['market', 'limit'].includes(body.orderType) ||
@@ -68,35 +63,24 @@ export async function POST(request: Request) {
         (body.orderType === 'limit' && (typeof body.limit !== 'number' || !Number.isFinite(body.limit) || body.limit <= 0 || body.limit > 100000000))) {
         return reply({ error: 'Ordre incomplet ou invalide.' }, 400);
       }
-      const [[order]] = await account.run(db => [db`select id,status,unit_price,gross,fee from bvrm.place_demo_order(
-        ${body.requestId}::uuid,${body.code},${body.side},${body.orderType},${body.quantity}::integer,${body.orderType === 'limit' ? body.limit : null}::numeric)`]);
-      return reply(order);
+      const [[instrument]] = await account.run(db => [db`select id from bvrm.instrument where code=${body.code}`]);
+      if (!instrument) return reply({ error: 'Titre inconnu.' }, 400);
+      await account.run(db => [db`select bvrm.place_order(${body.requestId}::uuid,${instrument.id},${body.side},${body.orderType},${body.quantity}::integer,${body.orderType === 'limit' ? body.limit : null}::numeric)`]);
     } else if (body.action === 'cancel') {
       if (!uuid(body.id)) return reply({}, 400);
-      const [[result]] = await account.run(db => [db`select bvrm.cancel_demo_order(${body.id}::uuid) as cancelled`]);
+      const [[result]] = await account.run(db => [db`select bvrm.cancel_order(${body.id}::uuid) as cancelled`]);
       if (!result?.cancelled) return reply({ error: 'Ordre indisponible ou déjà traité.' }, 409);
     } else if (body.action === 'operation') {
       const { kind, amount, channel } = body;
       if (!['deposit', 'withdrawal', 'certificate'].includes(kind)) return reply({}, 400);
       if (kind !== 'certificate' && (!Number.isSafeInteger(amount) || amount < (kind === 'deposit' ? 10000 : 1)
         || amount > 100000000 || !['mobile_money', 'bank'].includes(channel))) return reply({ error: 'Montant ou canal invalide.' }, 400);
-      const [, , rows] = await account.run(db => [
-        db`select bvrm.open_demo_wallet()`,
-        db`select 1 from bvrm.demo_wallet for update`,
-        db`insert into bvrm.operation_request(user_id,kind,amount,channel)
-          select current_setting('bvrm.user_id')::uuid, ${kind}, ${kind === 'certificate' ? null : amount}::numeric, ${kind === 'certificate' ? null : channel}
-          from bvrm.demo_wallet where (${kind} <> 'withdrawal' or available >= ${kind === 'certificate' ? null : amount}::numeric)
-            and (${kind} <> 'deposit' or ${kind === 'certificate' ? null : amount}::numeric >= 100000
-              or exists (select 1 from bvrm.operation_request where kind='deposit'))
-          returning id`,
-      ]);
-      if (!rows.length) return reply({ error: kind === 'deposit' ? 'Premier dépôt simulé : 100 000 FCFA minimum.' : 'Solde simulé insuffisant.' }, 409);
+      await account.run(db => [db`insert into bvrm.operation_request(user_id,kind,amount,channel)
+        values(current_setting('bvrm.user_id')::uuid,${kind},${kind === 'certificate' ? null : amount}::numeric,${kind === 'certificate' ? null : channel})`]);
     } else if (body.action === 'kyc') {
-      const [[submitted]] = await account.run(db => [db`update bvrm.kyc_case set status='submitted', submitted_at=now()
-        where status='draft' and exists (
-          select 1 from bvrm.document where kind in ('identity-card','passport','residence-card') and status in ('quarantined','accepted')
-        ) returning status`]);
-      if (!submitted) return reply({ error: 'Ajoutez une pièce d’identité ou vérifiez que le dossier n’est pas déjà soumis.' }, 409);
+      const [[submitted]] = await account.run(db => [db`update bvrm.kyc_case set status='submitted'
+        where status in ('draft','rejected') returning status`]);
+      if (!submitted) return reply({ error: 'Dossier déjà soumis ou en cours de validation.' }, 409);
     } else if (body.action === 'support') {
       const message = typeof body.message === 'string' ? body.message.trim() : '';
       if (message.length < 10 || message.length > 3000) return reply({ error: 'Saisissez de 10 à 3 000 caractères.' }, 400);
@@ -104,7 +88,9 @@ export async function POST(request: Request) {
     } else return reply({}, 400);
     return reply({ ok: true });
   } catch (error) {
-    if ((error as { code?: string }).code === '22023') return reply({ error: 'Vérifiez la cotation, la quantité, le solde et les titres disponibles.' }, 409);
+    const code = (error as { code?: string }).code;
+    if (code === '22023') return reply({ error: 'Vérifiez la cotation, la quantité, le solde et les titres disponibles.' }, 409);
+    if (code === '23514') return reply({ error: "Action refusée : pièce d'identité requise ou nom verrouillé après soumission du dossier." }, 409);
     return reply({ error: 'Service temporairement indisponible.' }, 503);
   }
 }
