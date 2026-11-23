@@ -176,12 +176,12 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
             {account.documents.some(d => ['passport', 'identity-card', 'residence-card'].includes(d.kind)) ? (
               <div className="doc-preview">
                 {account.documents.filter(d => ['passport', 'identity-card', 'residence-card'].includes(d.kind)).map(d => (
-                  <a key={d.id} className="doc-thumb" href={`/api/investisseur/documents/${d.id}`} target="_blank" rel="noopener noreferrer">
+                  <div key={d.id} className="doc-thumb">
                     {d.mime_type === 'application/pdf'
-                      ? <span className="doc-placeholder">PDF</span>
-                      : <img src={`/api/investisseur/documents/${d.id}`} alt={`Pièce ${kinds[d.kind] ?? d.kind}`} width={130} height={88} />}
+                      ? <object className="doc-frame" data={`/api/investisseur/documents/${d.id}`} type="application/pdf" aria-label={`Pièce ${kinds[d.kind] ?? d.kind}`}><p className="muted">Aperçu PDF indisponible dans ce navigateur.</p></object>
+                      : <img src={`/api/investisseur/documents/${d.id}`} alt={`Pièce ${kinds[d.kind] ?? d.kind}`} className="doc-frame" />}
                     <small>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</small>
-                  </a>
+                  </div>
                 ))}
               </div>
             ) : (

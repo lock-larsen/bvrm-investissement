@@ -2987,27 +2987,23 @@ label small {
   gap: 6px;
   text-decoration: none;
 }
-.doc-thumb img {
-  width: 130px;
-  height: 88px;
-  object-fit: cover;
+.doc-thumb img.doc-frame {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  max-height: 280px;
+  object-fit: contain;
   border-radius: 8px;
   border: 1px solid #e5eaf0;
   background: #f4f7fa;
 }
-.doc-thumb .doc-placeholder {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 130px;
-  height: 88px;
+.doc-thumb .doc-frame {
+  width: 100%;
+  max-width: 420px;
+  height: 300px;
   border-radius: 8px;
   border: 1px solid #e5eaf0;
   background: #f4f7fa;
-  color: #77818f;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 1px;
 }
 .doc-thumb small {
   color: #77818f;
