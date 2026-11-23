@@ -37,7 +37,7 @@ export async function GET() {
   if (!url || !secret) return new Response('Relevé temporairement indisponible.', { status: 503 });
   try {
     const [rows] = await account.run(db => [
-      db`select code,side,quantity,gross,fee,status,created_at from bvrm.demo_order order by created_at desc limit 500`,
+      db`select i.code,o.side,o.quantity,o.unit_price,o.gross,o.fee,o.status,o.created_at from bvrm.trade_order o join bvrm.instrument i on i.id=o.instrument_id order by o.created_at desc limit 500`,
     ]);
     const csv = await statement(url, secret, JSON.stringify(rows));
     return new Response(csv, {

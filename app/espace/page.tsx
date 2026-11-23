@@ -33,13 +33,6 @@ export default async function InvestorPage({
         </a>
       </main>
     );
-  if (state === "admin")
-    return (
-      <main className="subpage">
-        <h1>Accès investisseur non disponible</h1>
-        <a href="/">Retour à l’accueil</a>
-      </main>
-    );
   const { titre } = await searchParams;
   return (
     <Site
