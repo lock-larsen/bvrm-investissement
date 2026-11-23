@@ -55,7 +55,20 @@ export async function POST(request: Request) {
         typeof body.phone !== 'string' || !/^\+[1-9][0-9]{7,14}$/.test(body.phone)) {
         return reply({ error: 'Vérifiez le prénom, le nom, le pays et le numéro au format international.' }, 400);
       }
-      await account.run(db => [db`update bvrm.users set first_name=${firstName},last_name=${lastName},country_code=${body.country},phone=${body.phone}`]);
+      const [[current]] = await account.run(db => [db`select first_name,last_name from bvrm.users`]);
+      const namesChanged = !!current && (current.first_name !== firstName || current.last_name !== lastName);
+      if (namesChanged) {
+        const [[kyc]] = await account.run(db => [db`select status from bvrm.kyc_case`]);
+        if (kyc && (kyc.status === 'submitted' || kyc.status === 'approved'))
+          return reply({ error: 'Le nom légal est verrouillé : votre dossier a été soumis. Téléphone et pays restent modifiables.' }, 409);
+      }
+      if (!current)
+        await account.run(db => [db`insert into bvrm.users (user_id,first_name,last_name,phone,country_code)
+          values(current_setting('bvrm.user_id')::uuid,${firstName},${lastName},${body.phone},${body.country})`]);
+      else if (namesChanged)
+        await account.run(db => [db`update bvrm.users set first_name=${firstName},last_name=${lastName},country_code=${body.country},phone=${body.phone}`]);
+      else
+        await account.run(db => [db`update bvrm.users set country_code=${body.country},phone=${body.phone}`]);
     } else if (body.action === 'order') {
       if (!uuid(body.requestId) || typeof body.code !== 'string' || !/^[A-Z0-9.]{1,20}$/.test(body.code) ||
         !['buy', 'sell'].includes(body.side) || !['market', 'limit'].includes(body.orderType) ||
@@ -90,7 +103,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code === '22023') return reply({ error: 'Vérifiez la cotation, la quantité, le solde et les titres disponibles.' }, 409);
-    if (code === '23514') return reply({ error: "Action refusée : pièce d'identité requise ou nom verrouillé après soumission du dossier." }, 409);
+    if (code === '23514') return reply({ error: 'Action refusée par la base : le nom légal ne peut plus être modifié une fois le dossier soumis.' }, 409);
     return reply({ error: 'Service temporairement indisponible.' }, 503);
   }
 }
