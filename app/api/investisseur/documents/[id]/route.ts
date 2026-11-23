@@ -1,0 +1,37 @@
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { sessionAccount } from '../../../../../lib/db';
+
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const account = await sessionAccount();
+  if (!account) return Response.json({ error: 'Connexion requise.' }, { status: 401, headers: { 'Cache-Control': 'private, no-store' } });
+  const { id } = await params;
+  if (!UUID.test(id)) return Response.json({ error: 'Pièce introuvable.' }, { status: 404 });
+  const [[document]] = await account.run(db => [db`select kind,object_key,mime_type from bvrm.document where id=${id}`]);
+  if (!document) return Response.json({ error: 'Pièce introuvable.' }, { status: 404 });
+  const { AWS_ENDPOINT_URL_S3: endpoint, AWS_REGION: region, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey } = process.env;
+  if (!endpoint || !region || !accessKeyId || !secretAccessKey)
+    return Response.json({ error: 'Consultation indisponible.' }, { status: 503 });
+  const client = new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true });
+  try {
+    const object = await client.send(new GetObjectCommand({
+      Bucket: document.kind,
+      Key: `${account.user.id}/${document.object_key}`,
+    }));
+    if (!object.Body) return Response.json({ error: 'Pièce introuvable.' }, { status: 404 });
+    const bytes = await object.Body.transformToByteArray();
+    return new Response(new Blob([new Uint8Array(bytes)], { type: document.mime_type }), {
+      headers: {
+        'Content-Type': document.mime_type,
+        'Content-Disposition': 'inline',
+        'Cache-Control': 'private, no-store',
+      },
+    });
+  } catch (error) {
+    console.error(`[documents] [${account.user.id}] lecture S3 impossible (${document.kind}/${document.object_key})`, error);
+    return Response.json({ error: 'Pièce introuvable.' }, { status: 404 });
+  } finally {
+    client.destroy();
+  }
+}

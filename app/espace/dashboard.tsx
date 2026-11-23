@@ -172,6 +172,21 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               <label>Pays de résidence<select name="country" defaultValue={account.profile.country_code ?? ''} required><option value="" disabled>Choisir</option>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
               <Button type="submit" disabled={busy}>Enregistrer le profil</Button>
             </form>
+            <h3>Pièce d’identité associée au compte</h3>
+            {account.documents.some(d => ['passport', 'identity-card', 'residence-card'].includes(d.kind)) ? (
+              <div className="doc-preview">
+                {account.documents.filter(d => ['passport', 'identity-card', 'residence-card'].includes(d.kind)).map(d => (
+                  <a key={d.id} className="doc-thumb" href={`/api/investisseur/documents/${d.id}`} target="_blank" rel="noopener noreferrer">
+                    {d.mime_type === 'application/pdf'
+                      ? <span className="doc-placeholder">PDF</span>
+                      : <img src={`/api/investisseur/documents/${d.id}`} alt={`Pièce ${kinds[d.kind] ?? d.kind}`} width={130} height={88} />}
+                    <small>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</small>
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">Aucune pièce d’identité déposée pour le moment.</p>
+            )}
             <h3>Modifier le mot de passe</h3>
             <form onSubmit={e => {
               e.preventDefault();

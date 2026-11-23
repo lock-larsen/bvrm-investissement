@@ -2975,3 +2975,42 @@ label small {
     top: 106px;
   }
 }
+.doc-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.doc-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.doc-thumb img {
+  width: 130px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #e5eaf0;
+  background: #f4f7fa;
+}
+.doc-thumb .doc-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 130px;
+  height: 88px;
+  border-radius: 8px;
+  border: 1px solid #e5eaf0;
+  background: #f4f7fa;
+  color: #77818f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.doc-thumb small {
+  color: #77818f;
+  font-size: 10px;
+  font-weight: 600;
+}
