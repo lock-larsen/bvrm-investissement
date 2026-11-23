@@ -84,7 +84,7 @@ export async function POST(request: Request) {
         db`select bvrm.open_demo_wallet()`,
         db`select 1 from bvrm.demo_wallet for update`,
         db`insert into bvrm.operation_request(user_id,kind,amount,channel)
-          select current_setting('bvrm.user_id'), ${kind}, ${kind === 'certificate' ? null : amount}::numeric, ${kind === 'certificate' ? null : channel}
+          select current_setting('bvrm.user_id')::uuid, ${kind}, ${kind === 'certificate' ? null : amount}::numeric, ${kind === 'certificate' ? null : channel}
           from bvrm.demo_wallet where (${kind} <> 'withdrawal' or available >= ${kind === 'certificate' ? null : amount}::numeric)
             and (${kind} <> 'deposit' or ${kind === 'certificate' ? null : amount}::numeric >= 100000
               or exists (select 1 from bvrm.operation_request where kind='deposit'))
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     } else if (body.action === 'support') {
       const message = typeof body.message === 'string' ? body.message.trim() : '';
       if (message.length < 10 || message.length > 3000) return reply({ error: 'Saisissez de 10 à 3 000 caractères.' }, 400);
-      await account.run(db => [db`insert into bvrm.support_request(user_id,message) values(current_setting('bvrm.user_id'),${message})`]);
+      await account.run(db => [db`insert into bvrm.support_request(user_id,message) values(current_setting('bvrm.user_id')::uuid,${message})`]);
     } else return reply({}, 400);
     return reply({ ok: true });
   } catch (error) {
