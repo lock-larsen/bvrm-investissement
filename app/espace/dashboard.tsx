@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ComponentType, type FormEvent } from 'react';
+import { FileText, FolderOpen, LifeBuoy, LogOut, TrendingUp, UserRound, Wallet } from 'lucide-react';
 import { stocks, bonds, fmt } from '../data';
 import { Button } from '../../components/ui/button';
 import { authRequest } from '../account-client';
@@ -11,12 +12,23 @@ type Account = {
   email: string; name?: string; profile: Row | null; wallet: Row; positions: Row[]; orders: Row[];
   documents: Row[]; operations: Row[];
 };
+type SectionId = 'profil' | 'ordres' | 'operations' | 'documents' | 'releves' | 'assistance';
 const titles = [...stocks, ...bonds];
 const kinds = { 'identity-card': 'CNI', passport: 'Passeport', 'residence-card': 'Carte de séjour', selfie: 'Selfie de contrôle', 'address-proof': 'Justificatif de domicile', 'bank-statement': 'Relevé bancaire', 'payment-proof': 'Justificatif de paiement' };
 const status = { pending: 'En attente', executed: 'Exécuté', cancelled: 'Annulé', draft: 'Brouillon', submitted: 'Soumis', approved: 'Validé', rejected: 'Refusé', quarantined: 'En contrôle', accepted: 'Accepté' };
+const sections: { id: SectionId; label: string; icon: ComponentType<{ size?: number | string }> }[] = [
+  { id: 'profil', label: 'Profil et sécurité', icon: UserRound },
+  { id: 'ordres', label: 'Ordres et portefeuille', icon: TrendingUp },
+  { id: 'operations', label: 'Dépôt et retrait', icon: Wallet },
+  { id: 'documents', label: 'Documents', icon: FolderOpen },
+  { id: 'releves', label: 'Relevés et attestations', icon: FileText },
+  { id: 'assistance', label: 'Assistance', icon: LifeBuoy },
+];
+const kycBadgeClass: Record<string, string> = { approved: 'approved', submitted: 'submitted', rejected: 'rejected' };
 
 export default function Dashboard({ instrument }: { instrument?: string }) {
   const [account, setAccount] = useState<Account>();
+  const [section, setSection] = useState<SectionId>(titles.some(t => t.code === instrument) ? 'ordres' : 'profil');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [side, setSide] = useState('buy');
@@ -51,16 +63,17 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     const r = await fetch('/api/investisseur', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Opération indisponible.');
   }
+  async function signOut() {
+    if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
+    window.location.replace('/connexion');
+  }
   const form = (callback: (data: FormData) => void) => (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); callback(new FormData(event.currentTarget));
   };
+  const kycStatus = account?.profile?.kyc_status ?? 'draft';
   if (!account) return <p role="status">{message || 'Chargement de votre espace…'}</p>;
   if (!account.profile?.registration_complete) return <>
     <p role="status" aria-live="polite">{message}</p>
-    <button className="link" disabled={busy} onClick={() => run(async () => {
-      if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
-      window.location.replace('/connexion');
-    }, '', false)}>Se déconnecter</button>
     <section className="panel" id="finalisation">
       <h2>Finalisez l’ouverture de votre compte</h2>
       <p>Dernière étape : déposez une pièce d’identité. Une fois enregistrée, elle rejoint votre dossier et votre espace s’ouvre.</p>
@@ -80,98 +93,130 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <small className="muted">Le passeport ne comporte qu’une photo ; la CNI et la carte de séjour exigent le recto et le verso.</small>
         <Button type="submit" disabled={busy}>Finaliser mon inscription</Button>
       </form>
+      <button className="link" disabled={busy} onClick={() => run(signOut, '', false)}>Se déconnecter</button>
     </section>
   </>;
-  return <>
-    <p role="status" aria-live="polite">{message}</p>
-    <button className="link" disabled={busy} onClick={() => run(async () => {
-      if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
-      window.location.replace('/connexion');
-    }, '', false)}>Se déconnecter</button>
-    <div className="account-tabs"><a href="#profil">Profil</a><a href="#ordres">Ordres et portefeuille</a><a href="#operations">Dépôt et retrait</a><a href="#documents">Documents</a><a href="#releves">Relevés</a></div>
-    <section className="panel" id="profil">
-      <h2>Mon profil</h2><p>{account.email} · Adresse vérifiée</p>
-      <form onSubmit={form(v => run(() => send({ action: 'profile', firstName: v.get('firstName'), lastName: v.get('lastName'), phone: v.get('phone'), country: v.get('country') }), 'Profil mis à jour.'))}>
-        <label>Prénoms<input name="firstName" defaultValue={account.profile.first_name} required minLength={1} maxLength={80} /></label>
-        <label>Nom<input name="lastName" defaultValue={account.profile.last_name} required minLength={1} maxLength={80} /></label>
-        <label>Téléphone au format international<input name="phone" type="tel" defaultValue={account.profile.phone ?? ''} maxLength={16} placeholder="+225…" /></label>
-        <label>Pays de résidence<select name="country" defaultValue={account.profile.country ?? ''} required><option value="" disabled>Choisir</option>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <Button type="submit" disabled={busy}>Enregistrer le profil</Button>
-      </form>
-      <h3>Modifier le mot de passe</h3>
-      <form onSubmit={e => {
-        e.preventDefault();
-        const f = e.currentTarget, v = new FormData(f);
-        run(async () => {
-          if (!isStrongPassword(String(v.get('next') ?? ''))) throw Error('Le nouveau mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.');
-          if (!(await authRequest('change-password', { currentPassword: v.get('current'), newPassword: v.get('next'), revokeOtherSessions: true })).ok) throw Error('Vérifiez le mot de passe actuel et le nouveau mot de passe.');
-          f.reset();
-        }, 'Mot de passe modifié. Les autres sessions ont été fermées.', false);
-      }}>
-        <label>Mot de passe actuel<input type="password" name="current" required autoComplete="current-password" maxLength={128} /></label>
-        <label>Nouveau mot de passe<input type="password" name="next" required autoComplete="new-password" minLength={8} maxLength={128} /></label>
-        <Button type="submit" disabled={busy}>Modifier</Button> <a href="/connexion">Mot de passe oublié</a>
-      </form>
-    </section>
-    <section className="panel" id="ordres">
-      <h2>Portefeuille</h2>
-      {Number(account.wallet.available) === 0 && Number(account.wallet.reserved) === 0 && <p>Votre compte espèces sera ouvert après validation de votre dossier.</p>}
-      <p>Disponible : <strong>{fmt(Number(account.wallet.available))} FCFA</strong> · Réservé : {fmt(Number(account.wallet.reserved))} FCFA</p>
-      {account.positions.map(p => <div className="holding" key={p.code}><b>{p.code}</b><span>{p.available} disponible(s) · {p.reserved} réservé(s)</span></div>)}
-      {!account.positions.length && <p>Aucun titre détenu.</p>}
-      <h3>Passer un ordre</h3>
-      <form onChange={() => setRequestId('')} onSubmit={form(() => {
-        const id = requestId || crypto.randomUUID();
-        setRequestId(id);
-        run(async () => { await send({ action: 'order', requestId: id, code, side, orderType, quantity: qty, limit }); setRequestId(''); }, 'Ordre simulé enregistré.');
-      })}>
-        <label>Titre<select value={code} onChange={e => setCode(e.target.value)}>{titles.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select></label>
-        <label>Sens<select value={side} onChange={e => setSide(e.target.value)}><option value="buy">Acheter</option><option value="sell">Vendre</option></select></label>
-        <label>Type<select value={orderType} onChange={e => setOrderType(e.target.value)}><option value="market">Au marché</option><option value="limit">À cours limité</option></select></label>
-        {orderType === 'limit' && <label>Cours limite en FCFA<input type="number" min="0.01" max="100000000" step="0.01" required value={limit || ''} onChange={e => setLimit(Number(e.target.value))} /></label>}
-        <label>Quantité<input type="number" required min={1} max={100000} value={qty || ''} onChange={e => setQty(Number(e.target.value))} /></label>
-        <p>Montant estimé : {fmt(gross)} FCFA · Frais estimés (1,30 %) : {fmt(gross * .013)} FCFA.</p>
-        {orderType === 'limit' && <p>L'ordre reste en attente dans cette simulation. Vous pouvez l'annuler.</p>}
-        <Button type="submit" disabled={busy}>Valider l'ordre simulé</Button>
-      </form>
-      <h3>Historique des ordres</h3>
-      {account.orders.map(o => <div className="holding" key={o.id}><b>{o.side === 'buy' ? 'Achat' : 'Vente'} · {o.code}</b><span>{o.quantity} titre(s) · {status[o.status] ?? o.status}</span><span>{fmt(Number(o.gross))} FCFA · frais {fmt(Number(o.fee))} FCFA</span>{o.status === 'pending' && <button disabled={busy} onClick={() => run(() => send({ action: 'cancel', id: o.id }), 'Ordre annulé.')}>Annuler</button>}</div>)}
-    </section>
-    <section className="panel" id="operations">
-      <h2>Dépôt et retrait</h2><p>Les demandes sont enregistrées à titre de simulation. Aucun transfert n'est demandé ou exécuté.</p>
-      <form onSubmit={form(v => run(() => send({ action: 'operation', kind, amount: Number(v.get('amount')), channel: v.get('channel') }), 'Demande simulée enregistrée.'))}>
-        <label>Opération<select value={kind} onChange={e => setKind(e.target.value)}><option value="deposit">Dépôt</option><option value="withdrawal">Retrait</option></select></label>
-        <label>Canal<select name="channel"><option value="mobile_money">Mobile Money</option><option value="bank">Virement bancaire</option></select></label>
-        <label>Montant en FCFA<input name="amount" type="number" min={kind === 'deposit' ? 10000 : 1} required /></label>
-        <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
-      </form>
-      {account.operations.map(o => <p key={o.id}>{o.kind === 'deposit' ? 'Dépôt' : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation'} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}Simulation</p>)}
-    </section>
-    <section className="panel" id="documents">
-      <h2>Mes documents</h2>
-      <p>Dossier : {status[account.profile?.kyc_status ?? 'draft']} · Utilisez uniquement des pièces fictives pour les essais.</p>
-      <form onSubmit={form(v => run(async () => {
-        const r = await fetch('/api/investisseur/documents', { method: 'POST', body: v });
-        if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Dépôt indisponible.');
-      }, 'Pièce enregistrée.'))}>
-        <label>Type de pièce<select name="kind">{Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <label>Fichier (PDF, PNG ou JPEG, 4 Mio max.)<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png" /></label>
-        <Button type="submit" disabled={busy}>Déposer la pièce</Button>
-      </form>
-      {account.documents.map(d => <p key={d.id}>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</p>)}
-      <button className="link" disabled={busy} onClick={() => run(() => send({ action: 'kyc' }), 'Dossier transmis pour contrôle.')}>Soumettre le dossier</button>
-    </section>
-    <section className="panel" id="releves">
-      <h2>Relevés et attestations</h2>
-      <a href="/api/investisseur/releve">Télécharger le relevé simulé (CSV)</a>
-      <button className="link" disabled={busy} onClick={() => run(() => send({ action: 'operation', kind: 'certificate' }), 'Demande d\'attestation simulée enregistrée.')}>Demander une attestation</button>
-    </section>
-    <section className="panel">
-      <h2>Assistance</h2>
-      <form onSubmit={e => { e.preventDefault(); const f = e.currentTarget; const v = new FormData(f); run(async () => { await send({ action: 'support', message: v.get('message') }); f.reset(); }, 'Demande enregistrée dans votre espace.'); }}>
-        <label>Votre question<textarea name="message" minLength={10} maxLength={3000} required /></label>
-        <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
-      </form>
-    </section>
-  </>;
+  return (
+    <div className="dashboard-shell">
+      <aside className="dashboard-sidebar">
+        <div className="dashboard-brand">
+          <strong>{account.profile.full_name}</strong>
+          <small>{account.email}</small>
+          <span className={`kyc-badge ${kycBadgeClass[kycStatus] ?? ''}`}>
+            Dossier : {status[kycStatus] ?? kycStatus}
+          </span>
+        </div>
+        <nav className="dashboard-nav" aria-label="Sections de l’espace investisseur">
+          {sections.map(({ id, label, icon: Icon }) => (
+            <button key={id} className={id === section ? 'active' : ''} onClick={() => setSection(id)} aria-current={id === section ? 'page' : undefined}>
+              <Icon size={17} /> {label}
+            </button>
+          ))}
+        </nav>
+        <button className="dashboard-signout" disabled={busy} onClick={() => run(signOut, '', false)}>
+          <LogOut size={15} /> Se déconnecter
+        </button>
+      </aside>
+      <div className="dashboard-main">
+        <p role="status" aria-live="polite">{message}</p>
+        {section === 'profil' && (
+          <section className="panel" id="profil">
+            <h2>Mon profil</h2>
+            <p>{account.email} · Adresse vérifiée</p>
+            <form onSubmit={form(v => run(() => send({ action: 'profile', firstName: v.get('firstName'), lastName: v.get('lastName'), phone: v.get('phone'), country: v.get('country') }), 'Profil mis à jour.'))}>
+              <label>Prénoms<input name="firstName" defaultValue={account.profile.first_name} required minLength={1} maxLength={80} /></label>
+              <label>Nom<input name="lastName" defaultValue={account.profile.last_name} required minLength={1} maxLength={80} /></label>
+              <label>Téléphone au format international<input name="phone" type="tel" defaultValue={account.profile.phone ?? ''} maxLength={16} placeholder="+225…" /></label>
+              <label>Pays de résidence<select name="country" defaultValue={account.profile.country_code ?? ''} required><option value="" disabled>Choisir</option>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+              <Button type="submit" disabled={busy}>Enregistrer le profil</Button>
+            </form>
+            <h3>Modifier le mot de passe</h3>
+            <form onSubmit={e => {
+              e.preventDefault();
+              const f = e.currentTarget, v = new FormData(f);
+              run(async () => {
+                if (!isStrongPassword(String(v.get('next') ?? ''))) throw Error('Le nouveau mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.');
+                if (!(await authRequest('change-password', { currentPassword: v.get('current'), newPassword: v.get('next'), revokeOtherSessions: true })).ok) throw Error('Vérifiez le mot de passe actuel et le nouveau mot de passe.');
+                f.reset();
+              }, 'Mot de passe modifié. Les autres sessions ont été fermées.', false);
+            }}>
+              <label>Mot de passe actuel<input type="password" name="current" required autoComplete="current-password" maxLength={128} /></label>
+              <label>Nouveau mot de passe<input type="password" name="next" required autoComplete="new-password" minLength={8} maxLength={128} /></label>
+              <Button type="submit" disabled={busy}>Modifier</Button> <a href="/connexion">Mot de passe oublié</a>
+            </form>
+          </section>
+        )}
+        {section === 'ordres' && (
+          <section className="panel" id="ordres">
+            <h2>Portefeuille</h2>
+            {Number(account.wallet.available) === 0 && Number(account.wallet.reserved) === 0 && <p>Votre compte espèces sera ouvert après validation de votre dossier.</p>}
+            <p>Disponible : <strong>{fmt(Number(account.wallet.available))} FCFA</strong> · Réservé : {fmt(Number(account.wallet.reserved))} FCFA</p>
+            {account.positions.map(p => <div className="holding" key={p.code}><b>{p.code}</b><span>{p.available} disponible(s) · {p.reserved} réservé(s)</span></div>)}
+            {!account.positions.length && <p>Aucun titre détenu.</p>}
+            <h3>Passer un ordre</h3>
+            <form onChange={() => setRequestId('')} onSubmit={form(() => {
+              const id = requestId || crypto.randomUUID();
+              setRequestId(id);
+              run(async () => { await send({ action: 'order', requestId: id, code, side, orderType, quantity: qty, limit }); setRequestId(''); }, 'Ordre enregistré.');
+            })}>
+              <label>Titre<select value={code} onChange={e => setCode(e.target.value)}>{titles.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select></label>
+              <label>Sens<select value={side} onChange={e => setSide(e.target.value)}><option value="buy">Acheter</option><option value="sell">Vendre</option></select></label>
+              <label>Type<select value={orderType} onChange={e => setOrderType(e.target.value)}><option value="market">Au marché</option><option value="limit">À cours limité</option></select></label>
+              {orderType === 'limit' && <label>Cours limite en FCFA<input type="number" min="0.01" max="100000000" step="0.01" required value={limit || ''} onChange={e => setLimit(Number(e.target.value))} /></label>}
+              <label>Quantité<input type="number" required min={1} max={100000} value={qty || ''} onChange={e => setQty(Number(e.target.value))} /></label>
+              <p>Montant estimé : {fmt(gross)} FCFA · Frais estimés (1,30 %) : {fmt(gross * .013)} FCFA.</p>
+              <Button type="submit" disabled={busy}>Valider l’ordre</Button>
+            </form>
+            <h3>Historique des ordres</h3>
+            {account.orders.map(o => <div className="holding" key={o.id}><b>{o.side === 'buy' ? 'Achat' : 'Vente'} · {o.code}</b><span>{o.quantity} titre(s) · {status[o.status] ?? o.status}</span><span>{fmt(Number(o.gross))} FCFA · frais {fmt(Number(o.fee))} FCFA</span>{o.status === 'pending' && <button disabled={busy} onClick={() => run(() => send({ action: 'cancel', id: o.id }), 'Ordre annulé.')}>Annuler</button>}</div>)}
+          </section>
+        )}
+        {section === 'operations' && (
+          <section className="panel" id="operations">
+            <h2>Dépôt et retrait</h2>
+            <p>Les demandes sont enregistrées puis traitées après vérification. Aucun transfert n’est exécuté automatiquement.</p>
+            <form onSubmit={form(v => run(() => send({ action: 'operation', kind, amount: Number(v.get('amount')), channel: v.get('channel') }), 'Demande enregistrée.'))}>
+              <label>Opération<select value={kind} onChange={e => setKind(e.target.value)}><option value="deposit">Dépôt</option><option value="withdrawal">Retrait</option></select></label>
+              <label>Canal<select name="channel"><option value="mobile_money">Mobile Money</option><option value="bank">Virement bancaire</option></select></label>
+              <label>Montant en FCFA<input name="amount" type="number" min={kind === 'deposit' ? 10000 : 1} required /></label>
+              <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
+            </form>
+            {account.operations.map(o => <p key={o.id}>{o.kind === 'deposit' ? 'Dépôt' : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation'} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}{status[o.status] ?? o.status}</p>)}
+          </section>
+        )}
+        {section === 'documents' && (
+          <section className="panel" id="documents">
+            <h2>Mes documents</h2>
+            <p>Dossier : {status[kycStatus]} · Utilisez uniquement des pièces fictives pour les essais.</p>
+            <form onSubmit={form(v => run(async () => {
+              const r = await fetch('/api/investisseur/documents', { method: 'POST', body: v });
+              if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Dépôt indisponible.');
+            }, 'Pièce enregistrée.'))}>
+              <label>Type de pièce<select name="kind">{Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+              <label>Fichier (PDF, PNG ou JPEG, 4 Mio max.)<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png" /></label>
+              <Button type="submit" disabled={busy}>Déposer la pièce</Button>
+            </form>
+            {account.documents.map(d => <p key={d.id}>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</p>)}
+            <button className="link" disabled={busy} onClick={() => run(() => send({ action: 'kyc' }), 'Dossier transmis pour contrôle.')}>Soumettre le dossier</button>
+          </section>
+        )}
+        {section === 'releves' && (
+          <section className="panel" id="releves">
+            <h2>Relevés et attestations</h2>
+            <a href="/api/investisseur/releve">Télécharger le relevé (CSV)</a>
+            <button className="link" disabled={busy} onClick={() => run(() => send({ action: 'operation', kind: 'certificate' }), 'Demande d’attestation enregistrée.')}>Demander une attestation</button>
+          </section>
+        )}
+        {section === 'assistance' && (
+          <section className="panel">
+            <h2>Assistance</h2>
+            <form onSubmit={e => { e.preventDefault(); const f = e.currentTarget; const v = new FormData(f); run(async () => { await send({ action: 'support', message: v.get('message') }); f.reset(); }, 'Demande enregistrée dans votre espace.'); }}>
+              <label>Votre question<textarea name="message" minLength={10} maxLength={3000} required /></label>
+              <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
+            </form>
+          </section>
+        )}
+      </div>
+    </div>
+  );
 }
