@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { stocks, bonds, fmt } from '../data';
+import { Button } from '../../components/ui/button';
 import { authRequest } from '../account-client';
 import { countries, isStrongPassword } from '../../lib/onboarding';
 
@@ -74,9 +75,10 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <label>Pays de résidence<select name="country" defaultValue="CI" required>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Téléphone au format international<input name="phone" type="tel" required pattern="\+[1-9][0-9]{7,14}" maxLength={16} placeholder="+225…" defaultValue="+225" /></label>
         <label>Type de pièce d’identité<select name="kind" value={idKind} onChange={e => setIdKind(e.target.value)} required>{['identity-card','passport','residence-card'].map(key => <option key={key} value={key}>{kinds[key]}</option>)}</select></label>
-        <label>Photo de la pièce<input name="frontFile" type="file" required accept="image/jpeg,image/png" /></label>
-        <small className="muted">Une seule pièce suffit. Un justificatif complémentaire peut vous être demandé ensuite.</small>
-        <button className="text-button" disabled={busy}>Finaliser mon inscription</button>
+        <label>Photo du recto<input name="frontFile" type="file" required accept="image/jpeg,image/png" /></label>
+        {idKind !== 'passport' && <label>Photo du verso<input name="backFile" type="file" required accept="image/jpeg,image/png" /></label>}
+        <small className="muted">Le passeport ne comporte qu’une photo ; la CNI et la carte de séjour exigent le recto et le verso.</small>
+        <Button type="submit" disabled={busy}>Finaliser mon inscription</Button>
       </form>
     </section>
   </>;
@@ -94,7 +96,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <label>Nom<input name="lastName" defaultValue={account.profile.last_name} required minLength={1} maxLength={80} /></label>
         <label>Téléphone au format international<input name="phone" type="tel" defaultValue={account.profile.phone ?? ''} maxLength={16} placeholder="+225…" /></label>
         <label>Pays de résidence<select name="country" defaultValue={account.profile.country ?? ''} required><option value="" disabled>Choisir</option>{Object.entries(countries).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <button className="text-button" disabled={busy}>Enregistrer le profil</button>
+        <Button type="submit" disabled={busy}>Enregistrer le profil</Button>
       </form>
       <h3>Modifier le mot de passe</h3>
       <form onSubmit={e => {
@@ -108,7 +110,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
       }}>
         <label>Mot de passe actuel<input type="password" name="current" required autoComplete="current-password" maxLength={128} /></label>
         <label>Nouveau mot de passe<input type="password" name="next" required autoComplete="new-password" minLength={8} maxLength={128} /></label>
-        <button className="text-button" disabled={busy}>Modifier</button> <a href="/connexion">Mot de passe oublié</a>
+        <Button type="submit" disabled={busy}>Modifier</Button> <a href="/connexion">Mot de passe oublié</a>
       </form>
     </section>
     <section className="panel" id="ordres">
@@ -130,7 +132,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <label>Quantité<input type="number" required min={1} max={100000} value={qty || ''} onChange={e => setQty(Number(e.target.value))} /></label>
         <p>Montant estimé : {fmt(gross)} FCFA · Frais estimés (1,30 %) : {fmt(gross * .013)} FCFA.</p>
         {orderType === 'limit' && <p>L'ordre reste en attente dans cette simulation. Vous pouvez l'annuler.</p>}
-        <button className="text-button" disabled={busy}>Valider l'ordre simulé</button>
+        <Button type="submit" disabled={busy}>Valider l'ordre simulé</Button>
       </form>
       <h3>Historique des ordres</h3>
       {account.orders.map(o => <div className="holding" key={o.id}><b>{o.side === 'buy' ? 'Achat' : 'Vente'} · {o.code}</b><span>{o.quantity} titre(s) · {status[o.status] ?? o.status}</span><span>{fmt(Number(o.gross))} FCFA · frais {fmt(Number(o.fee))} FCFA</span>{o.status === 'pending' && <button disabled={busy} onClick={() => run(() => send({ action: 'cancel', id: o.id }), 'Ordre annulé.')}>Annuler</button>}</div>)}
@@ -141,7 +143,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <label>Opération<select value={kind} onChange={e => setKind(e.target.value)}><option value="deposit">Dépôt</option><option value="withdrawal">Retrait</option></select></label>
         <label>Canal<select name="channel"><option value="mobile_money">Mobile Money</option><option value="bank">Virement bancaire</option></select></label>
         <label>Montant en FCFA<input name="amount" type="number" min={kind === 'deposit' ? 10000 : 1} required /></label>
-        <button className="text-button" disabled={busy}>Enregistrer la demande</button>
+        <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
       </form>
       {account.operations.map(o => <p key={o.id}>{o.kind === 'deposit' ? 'Dépôt' : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation'} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}Simulation</p>)}
     </section>
@@ -154,7 +156,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
       }, 'Pièce enregistrée.'))}>
         <label>Type de pièce<select name="kind">{Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Fichier (PDF, PNG ou JPEG, 4 Mio max.)<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png" /></label>
-        <button className="text-button" disabled={busy}>Déposer la pièce</button>
+        <Button type="submit" disabled={busy}>Déposer la pièce</Button>
       </form>
       {account.documents.map(d => <p key={d.id}>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</p>)}
       <button className="link" disabled={busy} onClick={() => run(() => send({ action: 'kyc' }), 'Dossier transmis pour contrôle.')}>Soumettre le dossier</button>
@@ -168,7 +170,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
       <h2>Assistance</h2>
       <form onSubmit={e => { e.preventDefault(); const f = e.currentTarget; const v = new FormData(f); run(async () => { await send({ action: 'support', message: v.get('message') }); f.reset(); }, 'Demande enregistrée dans votre espace.'); }}>
         <label>Votre question<textarea name="message" minLength={10} maxLength={3000} required /></label>
-        <button className="text-button" disabled={busy}>Enregistrer la demande</button>
+        <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
       </form>
     </section>
   </>;

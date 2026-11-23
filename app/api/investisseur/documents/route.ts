@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const type = request.headers.get('content-type') ?? '';
   if (!type.startsWith('multipart/form-data;') || !request.body) return reply({}, 415);
   try {
-    const body = await readBody(request, maxDocumentSize + 32768);
+    const body = await readBody(request, maxDocumentSize * 2 + 32768);
     if (!body) return reply({ error: 'Fichier trop volumineux.' }, 413);
     const form = await new Response(body, { headers: { 'Content-Type': type } }).formData();
     const onboarding = form.get('action') === 'onboarding';
@@ -36,6 +36,7 @@ export async function POST(request: Request) {
     const kind = form.get('kind');
     if (typeof kind !== 'string' || !buckets.has(kind)) return reply({ error: 'Type de pièce invalide.' }, 400);
     let identity = null;
+    let requiresBack = false;
     if (onboarding) {
       identity = accountIdentity({
         firstName: form.get('firstName'),
@@ -43,18 +44,25 @@ export async function POST(request: Request) {
         phone: form.get('phone'),
         country: form.get('country'),
       });
-      if (!identity || !identityKinds.has(kind) || form.get('backFile')) {
+      requiresBack = kind !== 'passport';
+      if (!identity || !identityKinds.has(kind) || form.get('backFile') instanceof File !== requiresBack) {
         return reply({ error: 'Vérifiez vos noms, le téléphone, le pays et le type de pièce.' }, 400);
       }
     }
     const frontFile = onboarding ? form.get('frontFile') : form.get('file');
-    if (!(frontFile instanceof File) || !frontFile.size || frontFile.size > maxDocumentSize ||
-      !['image/jpeg', 'image/png', 'application/pdf'].includes(frontFile.type)) {
+    const backFile = requiresBack ? form.get('backFile') : null;
+    const files = [frontFile, backFile].filter((f): f is File => f instanceof File);
+    if (files.length !== (requiresBack ? 2 : 1) ||
+      files.some(f => !f.size || f.size > maxDocumentSize || !['image/jpeg', 'image/png', 'application/pdf'].includes(f.type))) {
       return reply({ error: 'Fichier invalide.' }, 400);
     }
-    const frontBytes = Buffer.from(await frontFile.arrayBuffer());
-    const frontType = mime(frontBytes);
-    if (!frontType || frontType !== frontFile.type) return reply({ error: 'Format de fichier invalide.' }, 415);
+    const bytes = await Promise.all(files.map(async (file) => {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const sniffed = mime(buffer);
+      if (!sniffed || sniffed !== file.type) return null;
+      return { file, buffer, sniffed };
+    }));
+    if (bytes.some(item => item === null)) return reply({ error: 'Format de fichier invalide.' }, 415);
 
     if (onboarding && identity) {
       try {
@@ -64,31 +72,29 @@ export async function POST(request: Request) {
         return reply({ error: 'Vérifiez vos noms, le téléphone et le pays.' }, 400);
       }
     }
-    const objectKey = randomUUID();
+    const uploads = bytes.map((item) => ({ key: randomUUID(), ...item }) as { key: string; file: File; buffer: Buffer; sniffed: string });
     const client = new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true });
     try {
-      await client.send(new PutObjectCommand({
+      await Promise.all(uploads.map(upload => client.send(new PutObjectCommand({
         Bucket: kind,
-        Key: `${account.user.id}/${objectKey}`,
-        Body: frontBytes,
-        ContentType: frontType,
+        Key: `${account.user.id}/${upload.key}`,
+        Body: upload.buffer,
+        ContentType: upload.sniffed,
         ContentDisposition: 'attachment',
         CacheControl: 'private, no-store',
-      }));
+      }))));
     } catch (error) {
-      console.error(`[documents] [${account.user.id}] échec du dépôt S3 (objet ${objectKey} non enregistré en base)`, error);
+      console.error(`[documents] [${account.user.id}] échec du dépôt S3 (objets ${uploads.map(u => u.key).join(', ')} non enregistrés en base)`, error);
       return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
     } finally {
       client.destroy();
     }
-    const [[saved]] = await account.run(db => [
-      db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
-        select current_setting('bvrm.user_id')::uuid,${kind},${objectKey},${frontType},${frontFile.size}
-        where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')::uuid) < 30
-        returning id`,
-    ]);
-    if (!saved) {
-      console.error(`[documents] [${account.user.id}] pièce non enregistrée en base (limite atteinte), objet S3 orphelin ${objectKey}`);
+    const saved = await account.run(db => uploads.map(upload => db`insert into bvrm.document(user_id,kind,object_key,mime_type,byte_size)
+      select current_setting('bvrm.user_id')::uuid,${kind},${upload.key},${upload.sniffed},${upload.file.size}
+      where (select count(*) from bvrm.document where user_id=current_setting('bvrm.user_id')::uuid) < 30
+      returning id`));
+    if (saved.some(rows => !rows[0])) {
+      console.error(`[documents] [${account.user.id}] pièce non enregistrée en base (limite de 30 atteinte ?), objets S3 orphelins ${uploads.map(u => u.key).join(', ')}`);
       return reply({ error: 'Limite de pièces atteinte.' }, 409);
     }
     if (onboarding) {
@@ -99,7 +105,9 @@ export async function POST(request: Request) {
         console.error(`[documents] [${account.user.id}] dossier KYC non soumis (déjà en cours ?) après dépôt de la pièce`);
       }
     }
-    return reply(onboarding ? { id: saved.id, onboardingComplete: true } : { id: saved.id }, 201);
+    return reply(onboarding
+      ? { id: saved[0][0].id, backId: saved[1]?.[0]?.id, onboardingComplete: true }
+      : { id: saved[0][0].id }, 201);
   } catch (error) {
     console.error('[documents] échec de traitement du dépôt', error);
     return reply({ error: 'Le dépôt n’a pas pu être confirmé.' }, 503);
