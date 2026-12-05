@@ -16,7 +16,7 @@ export async function GET() {
       db`select available,reserved from bvrm.cash_account`,
       db`select i.code,h.available,h.reserved from bvrm.holding h join bvrm.instrument i on i.id=h.instrument_id where h.available+h.reserved>0 order by i.code`,
       db`select o.id,i.code,o.side,o.order_type,o.quantity,o.unit_price,o.gross,o.fee,o.status,o.created_at from bvrm.trade_order o join bvrm.instrument i on i.id=o.instrument_id order by o.created_at desc limit 100`,
-      db`select id,kind,amount,channel,status,created_at from bvrm.operation_request order by created_at desc limit 30`,
+      db`select id,kind,amount,channel,status,serial_code,is_activation,credited_at,created_at from bvrm.operation_request order by created_at desc limit 30`,
     ]);
     return reply({
       profile: profile ?? null,
@@ -25,6 +25,7 @@ export async function GET() {
       orders,
       operations,
       documents,
+      activated: !!profile?.activated_at,
       email: account.user.email,
       name: account.user.name,
     });
@@ -76,6 +77,9 @@ export async function POST(request: Request) {
         (body.orderType === 'limit' && (typeof body.limit !== 'number' || !Number.isFinite(body.limit) || body.limit <= 0 || body.limit > 100000000))) {
         return reply({ error: 'Ordre incomplet ou invalide.' }, 400);
       }
+      const [[gate]] = await account.run(db => [db`select activated_at from bvrm.users`]);
+      if (!gate?.activated_at)
+        return reply({ error: 'Activez votre compte : déposez au moins 100 000 FCFA depuis « Dépôt et retrait ».' }, 403);
       const [[instrument]] = await account.run(db => [db`select id from bvrm.instrument where code=${body.code}`]);
       if (!instrument) return reply({ error: 'Titre inconnu.' }, 400);
       await account.run(db => [db`select bvrm.place_order(${body.requestId}::uuid,${instrument.id},${body.side},${body.orderType},${body.quantity}::integer,${body.orderType === 'limit' ? body.limit : null}::numeric)`]);
@@ -86,8 +90,13 @@ export async function POST(request: Request) {
     } else if (body.action === 'operation') {
       const { kind, amount, channel } = body;
       if (!['deposit', 'withdrawal', 'certificate'].includes(kind)) return reply({}, 400);
-      if (kind !== 'certificate' && (!Number.isSafeInteger(amount) || amount < (kind === 'deposit' ? 10000 : 1)
+      if (kind !== 'certificate' && (!Number.isSafeInteger(amount) || amount < 1
         || amount > 100000000 || !['mobile_money', 'bank'].includes(channel))) return reply({ error: 'Montant ou canal invalide.' }, 400);
+      if (kind === 'deposit') {
+        const [[row]] = await account.run(db =>
+          [db`select bvrm.request_deposit(${amount}::numeric,${channel},${account.user.email}) as serial_code`]);
+        return reply({ ok: true, serialCode: row.serial_code });
+      }
       await account.run(db => [db`insert into bvrm.operation_request(user_id,kind,amount,channel)
         values(current_setting('bvrm.user_id')::uuid,${kind},${kind === 'certificate' ? null : amount}::numeric,${kind === 'certificate' ? null : channel})`]);
     } else if (body.action === 'kyc') {
@@ -102,7 +111,12 @@ export async function POST(request: Request) {
     return reply({ ok: true });
   } catch (error) {
     const code = (error as { code?: string }).code;
-    if (code === '22023') return reply({ error: 'Vérifiez la cotation, la quantité, le solde et les titres disponibles.' }, 409);
+    const message = error instanceof Error ? error.message : '';
+    if (code === 'P0002') return reply({ error: 'Dépôt introuvable ou déjà traité.' }, 409);
+    if (code === '42501') return reply({ error: 'Dossier KYC non approuvé : créditure impossible.' }, 403);
+    if (code === '22023') return reply({ error: /FCFA/.test(message)
+      ? message
+      : 'Vérifiez la cotation, la quantité, le solde et les titres disponibles.' }, 409);
     if (code === '23514') return reply({ error: 'Action refusée par la base : le nom légal ne peut plus être modifié une fois le dossier soumis.' }, 409);
     return reply({ error: 'Service temporairement indisponible.' }, 503);
   }

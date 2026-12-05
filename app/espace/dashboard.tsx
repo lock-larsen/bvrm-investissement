@@ -10,12 +10,17 @@ import { countries, isStrongPassword } from '../../lib/onboarding';
 type Row = Record<string, string>;
 type Account = {
   email: string; name?: string; profile: Row | null; wallet: Row; positions: Row[]; orders: Row[];
-  documents: Row[]; operations: Row[];
+  documents: Row[]; operations: Row[]; activated: boolean;
 };
 type SectionId = 'dashboard' | 'ordres' | 'operations' | 'documents' | 'releves' | 'assistance' | 'profil';
 const titles = [...stocks, ...bonds];
 const kinds = { 'identity-card': 'CNI', passport: 'Passeport', 'residence-card': 'Carte de séjour', selfie: 'Selfie de contrôle', 'address-proof': 'Justificatif de domicile', 'bank-statement': 'Relevé bancaire', 'payment-proof': 'Justificatif de paiement' };
-const status = { pending: 'En attente', executed: 'Exécuté', cancelled: 'Annulé', draft: 'Brouillon', submitted: 'Soumis', approved: 'Validé', rejected: 'Refusé', quarantined: 'En contrôle', accepted: 'Accepté' };
+const status = { pending: 'En attente', processing: 'En traitement', completed: 'Crédité', executed: 'Exécuté', cancelled: 'Annulé', draft: 'Brouillon', submitted: 'Soumis', approved: 'Validé', rejected: 'Refusé', quarantined: 'En contrôle', accepted: 'Accepté' };
+const opLabel = (o: Row) => o.kind === 'deposit' ? (o.is_activation ? 'Dépôt d’activation' : 'Dépôt') : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation';
+const opStatus = (o: Row) => o.kind === 'deposit' && o.status === 'pending' ? 'En attente de confirmation de l’agent' : status[o.status] ?? o.status;
+const channelLabel = (channel: string) => channel === 'mobile_money' ? 'Mobile Money' : 'Virement bancaire';
+const waLink = (serial: string, amount: number, channel: string, name: string) =>
+  `https://wa.me/?text=${encodeURIComponent(`Bonjour, je souhaite créditer mon compte BVRM.\nNuméro de série : ${serial}\nMontant : ${fmt(amount)} FCFA\nMoyen de paiement : ${channelLabel(channel)}\nTitulaire : ${name}`)}`;
 const sections: { id: SectionId; label: string; icon: ComponentType<{ size?: number | string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'ordres', label: 'Ordres et portefeuille', icon: TrendingUp },
@@ -41,6 +46,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [requestId, setRequestId] = useState('');
   const [kind, setKind] = useState('deposit');
   const [idKind, setIdKind] = useState('identity-card');
+  const [lastDeposit, setLastDeposit] = useState<{ serial: string; amount: number; channel: string } | null>(null);
   const quote = titles.find(t => t.code === code)?.price ?? 0;
   const gross = (orderType === 'market' ? quote : limit) * qty;
   async function load(signal?: AbortSignal) {
@@ -63,7 +69,9 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   }
   async function send(data: Record<string, unknown>) {
     const r = await fetch('/api/investisseur', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Opération indisponible.');
+    const result = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(result?.error || 'Opération indisponible.');
+    return result;
   }
   async function signOut() {
     if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
@@ -140,6 +148,13 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               </div>
               <span className={`kyc-badge ${kycBadgeClass[kycStatus] ?? ''}`}>Dossier : {status[kycStatus] ?? kycStatus}</span>
             </section>
+            {!account.activated && (
+              <section className="panel">
+                <h2>Activation de votre compte</h2>
+                <p>Déposez au moins <strong>100 000 FCFA</strong> puis envoyez le numéro de série généré à votre agent sur WhatsApp. Votre compte sera activé dès la confirmation de l’agent, et vous pourrez investir sur la BRVM.</p>
+                <Button onClick={() => setSection('operations')}>Effectuer mon dépôt d’activation</Button>
+              </section>
+            )}
             <div className="dashboard-stats">
               <div className="stat-card"><small>Solde disponible</small><b>{fmt(Number(account.wallet.available))} FCFA</b></div>
               <div className="stat-card"><small>Montant réservé</small><b>{fmt(Number(account.wallet.reserved))} FCFA</b></div>
@@ -150,7 +165,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
             </div>
             <section className="panel">
               <h2>Dernières opérations</h2>
-              {account.operations.slice(0, 4).map(o => <p key={o.id}>{o.kind === 'deposit' ? 'Dépôt' : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation'} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}{status[o.status] ?? o.status}</p>)}
+              {account.operations.slice(0, 4).map(o => <p key={o.id}>{opLabel(o)} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}{opStatus(o)}</p>)}
               {!account.operations.length && <p>Aucune opération enregistrée.</p>}
             </section>
             <div className="dashboard-quick">
@@ -206,11 +221,14 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         {section === 'ordres' && (
           <section className="panel" id="ordres">
             <h2>Portefeuille</h2>
-            {Number(account.wallet.available) === 0 && Number(account.wallet.reserved) === 0 && <p>Votre compte espèces sera ouvert après validation de votre dossier.</p>}
+            {Number(account.wallet.available) === 0 && Number(account.wallet.reserved) === 0 && <p>Votre compte espèces sera ouvert dès la créditure de votre dépôt d’activation par votre agent.</p>}
             <p>Disponible : <strong>{fmt(Number(account.wallet.available))} FCFA</strong> · Réservé : {fmt(Number(account.wallet.reserved))} FCFA</p>
             {account.positions.map(p => <div className="holding" key={p.code}><b>{p.code}</b><span>{p.available} disponible(s) · {p.reserved} réservé(s)</span></div>)}
             {!account.positions.length && <p>Aucun titre détenu.</p>}
             <h3>Passer un ordre</h3>
+            {!account.activated ? (
+              <p>Votre compte doit être activé (dépôt d’activation de 100 000 FCFA minimum, à envoyer à votre agent) avant de passer un ordre.</p>
+            ) : (
             <form onChange={() => setRequestId('')} onSubmit={form(() => {
               const id = requestId || crypto.randomUUID();
               setRequestId(id);
@@ -224,6 +242,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               <p>Montant estimé : {fmt(gross)} FCFA · Frais estimés (1,30 %) : {fmt(gross * .013)} FCFA.</p>
               <Button type="submit" disabled={busy}>Valider l’ordre</Button>
             </form>
+            )}
             <h3>Historique des ordres</h3>
             {account.orders.map(o => <div className="holding" key={o.id}><b>{o.side === 'buy' ? 'Achat' : 'Vente'} · {o.code}</b><span>{o.quantity} titre(s) · {status[o.status] ?? o.status}</span><span>{fmt(Number(o.gross))} FCFA · frais {fmt(Number(o.fee))} FCFA</span>{o.status === 'pending' && <button disabled={busy} onClick={() => run(() => send({ action: 'cancel', id: o.id }), 'Ordre annulé.')}>Annuler</button>}</div>)}
           </section>
@@ -232,13 +251,28 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           <section className="panel" id="operations">
             <h2>Dépôt et retrait</h2>
             <p>Les demandes sont enregistrées puis traitées après vérification. Aucun transfert n’est exécuté automatiquement.</p>
-            <form onSubmit={form(v => run(() => send({ action: 'operation', kind, amount: Number(v.get('amount')), channel: v.get('channel') }), 'Demande enregistrée.'))}>
-              <label>Opération<select value={kind} onChange={e => setKind(e.target.value)}><option value="deposit">Dépôt</option><option value="withdrawal">Retrait</option></select></label>
+            {!account.activated
+              ? <p>Compte non activé : déposez au moins <strong>100 000 FCFA</strong> puis envoyez le numéro de série à votre agent sur WhatsApp. Les recharges ultérieures commenceront à 10 000 FCFA.</p>
+              : <p>Les recharges de votre compte commencent à <strong>10 000 FCFA</strong>.</p>}
+            <form onSubmit={form(v => run(async () => {
+              const amount = Number(v.get('amount')), channel = String(v.get('channel'));
+              const result = await send({ action: 'operation', kind, amount, channel }) as { serialCode?: string };
+              if (kind === 'deposit' && result?.serialCode) setLastDeposit({ serial: result.serialCode, amount, channel });
+            }, kind === 'deposit' ? 'Demande enregistrée : envoyez le numéro de série à votre agent sur WhatsApp.' : 'Demande enregistrée.'))}>
+              <label>Opération<select value={kind} onChange={e => { setKind(e.target.value); setLastDeposit(null); }}><option value="deposit">Dépôt</option><option value="withdrawal">Retrait</option></select></label>
               <label>Canal<select name="channel"><option value="mobile_money">Mobile Money</option><option value="bank">Virement bancaire</option></select></label>
-              <label>Montant en FCFA<input name="amount" type="number" min={kind === 'deposit' ? 10000 : 1} required /></label>
+              <label>Montant en FCFA<input name="amount" type="number" min={kind === 'deposit' ? (account.activated ? 10000 : 100000) : 1} required /></label>
               <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
             </form>
-            {account.operations.map(o => <p key={o.id}>{o.kind === 'deposit' ? 'Dépôt' : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation'} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}{status[o.status] ?? o.status}</p>)}
+            {lastDeposit && (
+              <div className="holding">
+                <b>Numéro de série : <code>{lastDeposit.serial}</code></b>
+                <span>{fmt(lastDeposit.amount)} FCFA · {channelLabel(lastDeposit.channel)}</span>
+                <span>En attente de confirmation de l’agent : envoyez ce numéro à votre agent par WhatsApp.</span>
+                <a href={waLink(lastDeposit.serial, lastDeposit.amount, lastDeposit.channel, account.profile.full_name)} target="_blank" rel="noreferrer">Envoyer à mon agent sur WhatsApp</a>
+              </div>
+            )}
+            {account.operations.map(o => <p key={o.id}>{opLabel(o)}{o.serial_code ? ` · ${o.serial_code}` : ''} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}{opStatus(o)}</p>)}
           </section>
         )}
         {section === 'documents' && (

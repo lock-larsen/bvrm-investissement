@@ -90,7 +90,8 @@ SELECT u.user_id,
        idoc.id     AS identity_document_id,
        idoc.status AS identity_document_status,
        (idoc.id IS NOT NULL) AS registration_complete,
-       k.status    AS kyc_status
+       k.status    AS kyc_status,
+       u.activated_at
 FROM bvrm.users u
 LEFT JOIN bvrm.kyc_case k ON k.user_id = u.user_id
 LEFT JOIN LATERAL (

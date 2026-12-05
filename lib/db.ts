@@ -23,7 +23,7 @@ function database() {
   return pool;
 }
 
-function sql(strings: TemplateStringsArray, ...values: unknown[]) {
+export function sql(strings: TemplateStringsArray, ...values: unknown[]) {
   const text = strings.reduce(
     (query, part, index) => (index ? query + "$" + index + part : part),
     "",

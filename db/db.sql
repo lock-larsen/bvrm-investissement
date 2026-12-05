@@ -156,7 +156,8 @@ CREATE TABLE bvrm.users (
   phone        text NOT NULL CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),
   country_code text NOT NULL REFERENCES bvrm.country (code),
   created_at   timestamptz NOT NULL DEFAULT now(),
-  updated_at   timestamptz NOT NULL DEFAULT now()
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  activated_at timestamptz -- posé à la créditure du dépôt d'activation (back-office)
 );
 CREATE INDEX users_country ON bvrm.users (country_code);
 
@@ -301,12 +302,14 @@ CREATE TABLE bvrm.cash_ledger_entry (
   order_id        uuid,
   available_delta numeric(18,2) NOT NULL,
   reserved_delta  numeric(18,2) NOT NULL,
-  reason          text NOT NULL CHECK (reason IN ('opening', 'reserve', 'cancel', 'execution')),
+  reason          text NOT NULL CONSTRAINT cash_ledger_entry_reason_check
+                  CHECK (reason IN ('opening', 'deposit', 'reserve', 'cancel', 'execution')),
   created_at      timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (order_id, user_id) REFERENCES bvrm.trade_order (id, user_id),
-  CHECK (available_delta <> 0 OR reserved_delta <> 0),
-  CHECK ((reason = 'opening') = (order_id IS NULL)),
-  CHECK (reason <> 'opening' OR (available_delta > 0 AND reserved_delta = 0)),
+  CONSTRAINT cash_ledger_entry_delta_check CHECK (available_delta <> 0 OR reserved_delta <> 0),
+  CONSTRAINT cash_ledger_entry_order_check CHECK ((reason IN ('opening', 'deposit')) = (order_id IS NULL)),
+  CONSTRAINT cash_ledger_entry_amount_check
+    CHECK (reason NOT IN ('opening', 'deposit') OR (available_delta > 0 AND reserved_delta = 0)),
   CHECK (reason NOT IN ('reserve', 'cancel') OR available_delta + reserved_delta = 0)
 );
 CREATE INDEX cash_ledger_owner ON bvrm.cash_ledger_entry (user_id, id DESC);
@@ -316,18 +319,25 @@ CREATE INDEX cash_ledger_order ON bvrm.cash_ledger_entry (order_id) WHERE order_
 -- 7. Demandes (dépôt, retrait, attestation) et support
 -- -----------------------------------------------------------------------------
 CREATE TABLE bvrm.operation_request (
-  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id    uuid NOT NULL REFERENCES bvrm.users (user_id),
-  kind       text NOT NULL CHECK (kind IN ('deposit', 'withdrawal', 'certificate')),
-  amount     numeric(18,2),
-  channel    text CHECK (channel IN ('mobile_money', 'bank')),
-  status     text NOT NULL DEFAULT 'pending'
-             CHECK (status IN ('pending', 'processing', 'completed', 'rejected', 'cancelled')),
-  created_at timestamptz NOT NULL DEFAULT now(),
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       uuid NOT NULL REFERENCES bvrm.users (user_id),
+  kind          text NOT NULL CHECK (kind IN ('deposit', 'withdrawal', 'certificate')),
+  amount        numeric(18,2),
+  channel       text CHECK (channel IN ('mobile_money', 'bank')),
+  status        text NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'processing', 'completed', 'rejected', 'cancelled')),
+  serial_code   text, -- numéro de série du dépôt, à envoyer à l'agent par WhatsApp
+  is_activation boolean NOT NULL DEFAULT false, -- dépôt d'activation (100 000 min.)
+  credited_at   timestamptz, -- créditure par l'admin
+  contact_email text, -- e-mail de notification du titulaire, copié à la création
+  created_at    timestamptz NOT NULL DEFAULT now(),
   CHECK ((kind = 'certificate' AND amount IS NULL AND channel IS NULL)
       OR (kind <> 'certificate' AND amount IS NOT NULL AND amount > 0 AND channel IS NOT NULL))
 );
 CREATE INDEX operation_request_owner ON bvrm.operation_request (user_id, created_at DESC);
+CREATE UNIQUE INDEX operation_request_serial ON bvrm.operation_request (serial_code)
+  WHERE serial_code IS NOT NULL;
+CREATE INDEX operation_request_status ON bvrm.operation_request (status, created_at DESC);
 
 CREATE TABLE bvrm.support_request (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -337,6 +347,18 @@ CREATE TABLE bvrm.support_request (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX support_request_owner ON bvrm.support_request (user_id, created_at DESC);
+
+-- Comptes de l'admin (back-office web) : rôle unique « admin ». Mots de passe
+-- hachés côté Node (scrypt), lus par bvrm_backoffice, écrits par bvrm_owner
+-- uniquement (script scripts/create-staff.cjs).
+CREATE TABLE bvrm.staff (
+  email         text PRIMARY KEY
+                CHECK (email = lower(email) AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+                       AND char_length(email) BETWEEN 5 AND 254),
+  display_name  text NOT NULL CHECK (char_length(display_name) BETWEEN 2 AND 80),
+  password_hash text NOT NULL CHECK (password_hash LIKE 'scrypt$%'),
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
 
 -- -----------------------------------------------------------------------------
 -- 8. Triggers d'intégrité (invoker, search_path figé)
@@ -608,12 +630,101 @@ BEGIN
   VALUES (v_user, round(p_opening_amount, 2), 0, 'opening');
 END $$;
 
+-- Dépôt d'activation / recharge : crée la demande avec numéro de série unique
+-- (BVRM-AAAA-XXXXXX) et retourne ce numéro, à envoyer à l'agent par WhatsApp.
+-- Minimum : 100 000 FCFA tant que le compte n'est pas activé, 10 000 FCFA ensuite.
+CREATE FUNCTION bvrm.request_deposit(p_amount numeric, p_channel text, p_email text)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  v_user      uuid := bvrm.current_user_id();
+  v_activated boolean;
+  v_code      text;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'contexte utilisateur absent' USING ERRCODE = '28000';
+  END IF;
+  IF p_amount IS NULL OR round(p_amount, 2) <= 0 OR round(p_amount, 2) > 100000000
+     OR coalesce(p_channel, '') NOT IN ('mobile_money', 'bank') THEN
+    RAISE EXCEPTION 'montant ou canal invalide' USING ERRCODE = '22023';
+  END IF;
+  IF p_email IS NULL OR char_length(p_email) > 254
+     OR p_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
+    RAISE EXCEPTION 'e-mail de contact invalide' USING ERRCODE = '22023';
+  END IF;
+  SELECT activated_at IS NOT NULL INTO v_activated FROM bvrm.users WHERE user_id = v_user;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'profil introuvable' USING ERRCODE = 'P0002';
+  END IF;
+  IF round(p_amount, 2) < (CASE WHEN v_activated THEN 10000 ELSE 100000 END) THEN
+    RAISE EXCEPTION USING ERRCODE = '22023',
+      MESSAGE = CASE WHEN v_activated
+        THEN 'La recharge exige au moins 10 000 FCFA.'
+        ELSE 'Le dépôt d''activation exige au moins 100 000 FCFA.' END;
+  END IF;
+  LOOP
+    v_code := 'BVRM-' || to_char(now(), 'YYYY') || '-'
+      || upper(substr(md5(v_user::text || clock_timestamp()::text || random()::text), 1, 6));
+    BEGIN
+      INSERT INTO bvrm.operation_request
+        (user_id, kind, amount, channel, serial_code, is_activation, contact_email)
+      VALUES
+        (v_user, 'deposit', round(p_amount, 2), p_channel, v_code, NOT v_activated, lower(p_email));
+      EXIT;
+    EXCEPTION WHEN unique_violation THEN
+      CONTINUE;
+    END;
+  END LOOP;
+  RETURN v_code;
+END $$;
+
+-- Créditure d'un dépôt par l'admin (back-office), dans le contexte du
+-- propriétaire de la demande. Ouvre le compte espèces (KYC approuvé exigé),
+-- crédite le solde, journalise « deposit », horodate et active le compte
+-- si la demande portait l'activation. Retourne le montant crédité.
+CREATE FUNCTION bvrm.credit_deposit(p_request_id uuid)
+RETURNS numeric(18,2)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  v_user       uuid := bvrm.current_user_id();
+  v_amount     numeric(18,2);
+  v_activation boolean;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'contexte utilisateur absent' USING ERRCODE = '28000';
+  END IF;
+  SELECT amount, is_activation INTO v_amount, v_activation
+    FROM bvrm.operation_request
+   WHERE id = p_request_id AND user_id = v_user AND kind = 'deposit' AND status = 'pending'
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'dépôt introuvable ou déjà traité' USING ERRCODE = 'P0002';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM bvrm.cash_account WHERE user_id = v_user) THEN
+    IF NOT EXISTS (SELECT 1 FROM bvrm.kyc_case WHERE user_id = v_user AND status = 'approved') THEN
+      RAISE EXCEPTION USING ERRCODE = '42501',
+        MESSAGE = 'Validez d''abord le dossier KYC du client avant de créditer.';
+    END IF;
+    INSERT INTO bvrm.cash_account (user_id) VALUES (v_user);
+  END IF;
+  INSERT INTO bvrm.cash_ledger_entry (user_id, available_delta, reserved_delta, reason)
+    VALUES (v_user, v_amount, 0, 'deposit');
+  UPDATE bvrm.operation_request SET status = 'completed', credited_at = now()
+   WHERE id = p_request_id;
+  IF v_activation THEN
+    UPDATE bvrm.users SET activated_at = now() WHERE user_id = v_user;
+  END IF;
+  RETURN v_amount;
+END $$;
+
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA bvrm FROM PUBLIC;
 GRANT CREATE ON SCHEMA bvrm TO bvrm_core;
 ALTER FUNCTION bvrm.place_order(uuid, integer, text, text, integer, numeric) OWNER TO bvrm_core;
 ALTER FUNCTION bvrm.cancel_order(uuid)                                       OWNER TO bvrm_core;
 ALTER FUNCTION bvrm.execute_order(uuid)                                      OWNER TO bvrm_core;
 ALTER FUNCTION bvrm.open_cash_account(numeric)                               OWNER TO bvrm_core;
+ALTER FUNCTION bvrm.request_deposit(numeric, text, text)                     OWNER TO bvrm_core;
+ALTER FUNCTION bvrm.credit_deposit(uuid)                                     OWNER TO bvrm_core;
 REVOKE CREATE ON SCHEMA bvrm FROM bvrm_core;
 
 GRANT EXECUTE ON FUNCTION bvrm.current_user_id() TO bvrm_runtime, bvrm_core, bvrm_backoffice;
@@ -621,6 +732,8 @@ GRANT EXECUTE ON FUNCTION bvrm.place_order(uuid, integer, text, text, integer, n
 GRANT EXECUTE ON FUNCTION bvrm.cancel_order(uuid)         TO bvrm_runtime;
 GRANT EXECUTE ON FUNCTION bvrm.execute_order(uuid)        TO bvrm_backoffice;
 GRANT EXECUTE ON FUNCTION bvrm.open_cash_account(numeric) TO bvrm_backoffice;
+GRANT EXECUTE ON FUNCTION bvrm.request_deposit(numeric, text, text)       TO bvrm_runtime;
+GRANT EXECUTE ON FUNCTION bvrm.credit_deposit(uuid)                       TO bvrm_backoffice;
 
 -- -----------------------------------------------------------------------------
 -- 10. Privilèges de table (moindre privilège, au niveau colonne)
@@ -642,11 +755,14 @@ GRANT UPDATE (status)                                  ON bvrm.kyc_case TO bvrm_
 GRANT INSERT (user_id, kind, object_key, mime_type, byte_size) ON bvrm.document TO bvrm_runtime;
 GRANT INSERT (user_id, kind, amount, channel)          ON bvrm.operation_request TO bvrm_runtime;
 GRANT UPDATE (status)                                  ON bvrm.operation_request TO bvrm_runtime;
+GRANT SELECT, INSERT, UPDATE ON bvrm.operation_request TO bvrm_core;
+GRANT SELECT ON bvrm.users TO bvrm_core;
+GRANT UPDATE (activated_at) ON bvrm.users TO bvrm_core;
 GRANT INSERT (user_id, message)                        ON bvrm.support_request TO bvrm_runtime;
 
 -- bvrm_backoffice
 GRANT SELECT ON bvrm.users, bvrm.kyc_case, bvrm.document, bvrm.operation_request,
-                bvrm.support_request, bvrm.trade_order TO bvrm_backoffice;
+                bvrm.support_request, bvrm.trade_order, bvrm.staff TO bvrm_backoffice;
 GRANT UPDATE (status) ON bvrm.kyc_case, bvrm.document, bvrm.operation_request,
                          bvrm.support_request TO bvrm_backoffice;
 
@@ -679,6 +795,12 @@ END $$;
 CREATE POLICY users_select_own ON bvrm.users FOR SELECT TO bvrm_runtime
   USING (user_id = (SELECT bvrm.current_user_id()));
 CREATE POLICY users_select_staff ON bvrm.users FOR SELECT TO bvrm_backoffice USING (true);
+-- bvrm_core : lecture et pose de activated_at via credit_deposit (SECURITY DEFINER).
+CREATE POLICY users_select_core ON bvrm.users FOR SELECT TO bvrm_core
+  USING (user_id = (SELECT bvrm.current_user_id()));
+CREATE POLICY users_update_core ON bvrm.users FOR UPDATE TO bvrm_core
+  USING (user_id = (SELECT bvrm.current_user_id()))
+  WITH CHECK (user_id = (SELECT bvrm.current_user_id()));
 CREATE POLICY users_insert_own ON bvrm.users FOR INSERT TO bvrm_runtime
   WITH CHECK (user_id = (SELECT bvrm.current_user_id()));
 CREATE POLICY users_update_own ON bvrm.users FOR UPDATE TO bvrm_runtime
@@ -759,6 +881,13 @@ CREATE POLICY operation_cancel_own ON bvrm.operation_request FOR UPDATE TO bvrm_
 CREATE POLICY operation_update_staff ON bvrm.operation_request FOR UPDATE TO bvrm_backoffice
   USING (status IN ('pending', 'processing'))
   WITH CHECK (status IN ('processing', 'completed', 'rejected'));
+-- bvrm_core : via les fonctions SECURITY DEFINER request_deposit / credit_deposit.
+CREATE POLICY operation_select_core ON bvrm.operation_request FOR SELECT TO bvrm_core USING (true);
+CREATE POLICY operation_insert_core ON bvrm.operation_request FOR INSERT TO bvrm_core
+  WITH CHECK (user_id = (SELECT bvrm.current_user_id()));
+CREATE POLICY operation_update_core ON bvrm.operation_request FOR UPDATE TO bvrm_core
+  USING (status IN ('pending', 'processing'))
+  WITH CHECK (status IN ('processing', 'completed', 'rejected'));
 
 -- support_request
 CREATE POLICY support_select_own ON bvrm.support_request FOR SELECT TO bvrm_runtime
@@ -768,6 +897,9 @@ CREATE POLICY support_insert_own ON bvrm.support_request FOR INSERT TO bvrm_runt
   WITH CHECK (user_id = (SELECT bvrm.current_user_id()));
 CREATE POLICY support_close_staff ON bvrm.support_request FOR UPDATE TO bvrm_backoffice
   USING (status = 'received') WITH CHECK (status = 'closed');
+
+-- staff : comptes admin du back-office ; lecture par bvrm_backoffice uniquement.
+CREATE POLICY staff_select_staff ON bvrm.staff FOR SELECT TO bvrm_backoffice USING (true);
 
 -- -----------------------------------------------------------------------------
 -- 12. Assertions de sécurité : le script échoue (et s'annule) si l'une est fausse
