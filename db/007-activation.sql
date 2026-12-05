@@ -203,8 +203,10 @@ END $$;
 
 REVOKE ALL ON FUNCTION bvrm.request_deposit(numeric, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION bvrm.credit_deposit(uuid) FROM PUBLIC;
+GRANT CREATE ON SCHEMA bvrm TO bvrm_core;
 ALTER FUNCTION bvrm.request_deposit(numeric, text, text) OWNER TO bvrm_core;
 ALTER FUNCTION bvrm.credit_deposit(uuid) OWNER TO bvrm_core;
+REVOKE CREATE ON SCHEMA bvrm FROM bvrm_core;
 GRANT EXECUTE ON FUNCTION bvrm.request_deposit(numeric, text, text) TO bvrm_runtime;
 GRANT EXECUTE ON FUNCTION bvrm.credit_deposit(uuid) TO bvrm_backoffice;
 
