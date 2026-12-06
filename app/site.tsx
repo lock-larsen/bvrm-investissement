@@ -38,6 +38,7 @@ import {
 } from "./data";
 import { Button } from "../components/ui/button";
 import { CountNumber } from "../components/count-number";
+import Link from "next/link";
 
 type Stock = (typeof stocks)[number];
 const composite = { ...stocks[0], ...indices[0], name: "BRVM Composite" };
@@ -60,7 +61,8 @@ const walletColors: Record<string, string> = {
 };
 const walletClass = (name: string) =>
   `block h-[52px] w-[72px] shrink-0 rounded-md object-contain transition duration-200 hover:-translate-y-1 hover:scale-[1.06] hover:shadow-[0_7px_14px_#0a2f5c25] max-[480px]:h-12 max-[480px]:w-16 ${walletColors[name] ?? ""}`;
-const dot = "inline-block size-[5px] rounded-full bg-[#2dd17b] shadow-[0_0_7px_#2dd17b50]";
+const dot =
+  "inline-block size-[5px] rounded-full bg-[#2dd17b] shadow-[0_0_7px_#2dd17b50]";
 const revealClass =
   "opacity-0 translate-y-6 [transition:opacity_0.5s_ease_var(--reveal-delay,0ms),translate_0.6s_cubic-bezier(0.2,0.7,0.3,1)_var(--reveal-delay,0ms)] data-[visible=true]:opacity-100 data-[visible=true]:translate-y-0 data-[above=true]:-translate-y-6 focus-within:opacity-100 focus-within:translate-y-0 motion-reduce:opacity-100 motion-reduce:translate-y-0 print:opacity-100 print:translate-y-0";
 const eyebrowClass =
@@ -91,7 +93,8 @@ const numericClass =
   "[font-variant-numeric:tabular-nums] text-[11px] font-[650] text-[#29405b]";
 const selectedClass = "bg-[#eef2f7] font-[650] text-[#0a2f5c]";
 const faqListClass = "w-full";
-const faqItemClass = "border-b border-[#e8edf2] first:border-t first:border-[#e8edf2]";
+const faqItemClass =
+  "border-b border-[#e8edf2] first:border-t first:border-[#e8edf2]";
 const faqButtonClass =
   "flex w-full cursor-pointer items-center justify-between gap-5 py-[18px] text-left text-[11px] font-semibold text-[#334d6b] focus-ring max-[760px]:py-[17px]";
 const faqAnswerClass =
@@ -170,7 +173,7 @@ function Chart({
       start +
       (end - start) * t +
       Math.sin(Math.PI * t) *
-      (Math.sin(i * 0.65 + seed) * 17 + Math.cos(i * 1.3) * 8)
+        (Math.sin(i * 0.65 + seed) * 17 + Math.cos(i * 1.3) * 8)
     );
   });
   const top = 30 + 40 * Math.floor((Math.min(30, ...vals) - 30) / 40);
@@ -398,7 +401,7 @@ export default function Site({
     setModal(true);
   }
   const total =
-    (orderType === "À cours limité" && limit ? limit : selected.price) * qty,
+      (orderType === "À cours limité" && limit ? limit : selected.price) * qty,
     fees = total * 0.013;
   async function submitOrder() {
     if (orderBusy) return;
@@ -455,7 +458,9 @@ export default function Site({
         <div>
           <span className={eyebrowClass}>LE MARCHÉ À PORTÉE DE MAIN</span>
           <h2 className={h2Class}>Les opportunités de notre région.</h2>
-          <p className={sectionHeadingPClass}>Explorez les entreprises qui font avancer l’Afrique de l’Ouest.</p>
+          <p className={sectionHeadingPClass}>
+            Explorez les entreprises qui font avancer l’Afrique de l’Ouest.
+          </p>
         </div>
         <span className="flex items-center gap-2 whitespace-nowrap rounded-[30px] border border-[#dbede2] bg-[#eff8f2] px-[11px] py-1.5 text-[9px] text-[#36865a] max-[760px]:mt-[15px] max-[760px]:inline-flex max-[760px]:text-[8px]">
           <i className={dot} /> Marché en mouvement
@@ -467,7 +472,10 @@ export default function Site({
       >
         <div className="flex h-[53px] items-stretch gap-[26px] border-b border-[#e8edf2] px-[23px] max-[760px]:h-12 max-[760px]:gap-[22px] max-[760px]:px-[15px]">
           <button className="relative flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#c9a227] after:content-[''] focus-ring">
-            Actions <span className="rounded bg-[#edf1f6] px-[5px] py-px text-[8px]">48</span>
+            Actions{" "}
+            <span className="rounded bg-[#edf1f6] px-[5px] py-px text-[8px]">
+              48
+            </span>
           </button>
           <button
             className="relative flex cursor-pointer items-center gap-2 text-[11px] text-[#96a0ad] focus-ring"
@@ -549,15 +557,20 @@ export default function Site({
                           {s.code.slice(0, 2)}
                         </span>
                         <span>
-                          <b className="block text-[11px] font-[650] text-[#263f5b]">{s.name}</b>
+                          <b className="block text-[11px] font-[650] text-[#263f5b]">
+                            {s.name}
+                          </b>
                           <small className="mt-[3px] block text-[8px] text-[#98a3b2]">
-                            {s.code} <span className="text-[7px]">· {s.country}</span>
+                            {s.code}{" "}
+                            <span className="text-[7px]">· {s.country}</span>
                           </small>
                         </span>
                       </button>
                     </td>
                     <td className={tdClass}>
-                      <span className="rounded bg-[#f3f5f8] px-[7px] py-1 text-[8px] text-[#8290a0]">{s.sector}</span>
+                      <span className="rounded bg-[#f3f5f8] px-[7px] py-1 text-[8px] text-[#8290a0]">
+                        {s.sector}
+                      </span>
                     </td>
                     <td
                       className={`${tdClass} ${numericClass} ${
@@ -569,10 +582,15 @@ export default function Site({
                       }`}
                       key={s.code}
                     >
-                      <CountNumber text={fmt(s.price)} /> <small className="ml-[3px] text-[7px] font-normal text-[#9aa4b0]">FCFA</small>
+                      <CountNumber text={fmt(s.price)} />{" "}
+                      <small className="ml-[3px] text-[7px] font-normal text-[#9aa4b0]">
+                        FCFA
+                      </small>
                     </td>
                     <td className={tdClass}>
-                      <span className={`${trend(s.change)} ${s.change !== 0 ? "text-[9px]" : ""}`}>
+                      <span
+                        className={`${trend(s.change)} ${s.change !== 0 ? "text-[9px]" : ""}`}
+                      >
                         <CountNumber text={variation(s.change)} />
                       </span>
                     </td>
@@ -663,7 +681,9 @@ export default function Site({
               </select>
               <h3 className="mt-2.5 flex items-center gap-3 text-[27px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[26px]">
                 <CountNumber text={fmt(selected.price)} />{" "}
-                <span className={`${trend(selected.change)} text-[9px] tracking-normal`}>
+                <span
+                  className={`${trend(selected.change)} text-[9px] tracking-normal`}
+                >
                   <CountNumber text={variation(selected.change)} />
                 </span>
               </h3>
@@ -717,8 +737,7 @@ export default function Site({
             <ChartNoAxesCombined />
           </div>
           <h3 className="text-[20px] font-bold leading-[1.35] tracking-[-0.035em] text-[#0a2f5c]">
-            Votre prochaine décision
-            <br className="max-[760px]:hidden" />
+            Votre prochaine décision <br className="max-[760px]:hidden" />
             commence ici.
           </h3>
           <p className="mb-5 mt-3 text-[10px] leading-[1.9] text-[#77818f] max-[760px]:mb-4 max-[760px]:max-w-[320px] max-[760px]:text-[11px]">
@@ -726,18 +745,20 @@ export default function Site({
             rythme.
           </p>
           <div className="mt-2.5 flex items-center gap-[9px] text-[9px] text-[#7a899a] max-[760px]:text-[10px]">
-            <Check size={16} className="text-[#b29847]" /> Actions et obligations UEMOA
+            <Check size={16} className="text-[#b29847]" /> Actions et
+            obligations UEMOA
           </div>
           <div className="mt-2.5 flex items-center gap-[9px] text-[9px] text-[#7a899a] max-[760px]:text-[10px]">
             <Check size={16} className="text-[#b29847]" /> Frais transparents :{" "}
             <CountNumber text="1,30 %" />
           </div>
           <div className="mt-2.5 flex items-center gap-[9px] text-[9px] text-[#7a899a] max-[760px]:text-[10px]">
-            <Check size={16} className="text-[#b29847]" /> Vous gardez le contrôle
+            <Check size={16} className="text-[#b29847]" /> Vous gardez le
+            contrôle
           </div>
-          <Button className="mt-[25px] w-full p-3! text-[9px]!">
+          <Link href="/connexion" className="mt-[25px] w-full p-3! text-[9px]!">
             Commencer à investir <ArrowUpRight size={17} />
-          </Button>
+          </Link>
         </aside>
       </div>
     </section>
@@ -745,62 +766,65 @@ export default function Site({
   return (
     <>
       {page !== "Mon espace" && (
-      <header className="fixed inset-x-0 top-0 z-50 h-[88px] border-b border-[#edf0f4] bg-white max-[760px]:h-[70px] print:hidden">
-        <div className="mx-auto flex h-full max-w-[1240px] items-center gap-9 px-[28px] max-[1250px]:gap-6 max-[1000px]:gap-5 max-[760px]:gap-2.5 max-[760px]:px-5">
-          <button
-            className="flex cursor-pointer items-center gap-2.5 text-left text-[29px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] focus-ring max-[1000px]:text-2xl max-[760px]:gap-2 max-[760px]:text-[20px]"
-            onClick={() => nav("Accueil")}
-            aria-label="BVRM Investissement accueil"
-            suppressHydrationWarning
-          >
-            <img
-              className="block size-16 shrink-0 rounded-full object-contain max-[760px]:size-12"
-              src="/logo-bvrm.jpg"
-              alt="Logo BVRM Investissement"
-              width="64"
-              height="64"
-            />
-            <span className="max-[380px]:hidden">
-              BVRM<small className="mt-[7px] block text-[8px] tracking-[2.3px] max-[760px]:text-[6px] max-[760px]:tracking-[1.7px]">INVESTISSEMENT</small>
-            </span>
-          </button>
-          <nav
-            className={`ml-auto flex h-full items-center gap-[29px] max-[1250px]:gap-[23px] max-[1000px]:gap-[15px] max-[760px]:absolute max-[760px]:left-0 max-[760px]:right-0 max-[760px]:top-[70px] max-[760px]:h-auto max-[760px]:flex-col max-[760px]:items-stretch max-[760px]:gap-0 max-[760px]:bg-white max-[760px]:px-[22px] max-[760px]:py-[15px] max-[760px]:shadow-[0_15px_25px_#0a2f5c15] ${menu ? "max-[760px]:flex" : "max-[760px]:hidden"}`}
-          >
-            {[
-              "Accueil",
-              "Cotations",
-              "Obligations",
-              "Mon espace",
-              "Assistance",
-            ].map((p) => (
-              <button
-                key={p}
-                className={`relative h-full cursor-pointer text-xs font-semibold focus-ring max-[1000px]:text-[10px] max-[760px]:p-[14px] max-[760px]:text-left max-[760px]:text-[13px] ${page === p ? "text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-4 after:h-[3px] after:bg-[#c9a227] after:content-[''] max-[760px]:after:hidden" : ""}`}
-                onClick={() => nav(p)}
-                suppressHydrationWarning
-              >
-                {p}
-              </button>
-            ))}
-          </nav>
-          <Button
-            className="max-[1000px]:text-[10px] max-[760px]:ml-auto max-[760px]:text-[9px] max-[760px]:px-3 max-[760px]:py-2.5 max-[760px]:gap-2 px-[17px]! py-3! gap-3.5!"
-            onClick={() => nav("Ouverture de compte")}
-            suppressHydrationWarning
-          >
-            Ouvrir un compte <ArrowUpRight size={15} />
-          </Button>
-          <button
-            className="hidden cursor-pointer p-[7px] focus-ring max-[760px]:block"
-            aria-label="Ouvrir le menu"
-            onClick={() => setMenu(!menu)}
-            suppressHydrationWarning
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
-        </div>
-      </header>
+        <header className="fixed inset-x-0 top-0 z-50 h-[88px] border-b border-[#edf0f4] bg-white max-[760px]:h-[70px] print:hidden">
+          <div className="mx-auto flex h-full max-w-[1240px] items-center gap-9 px-[28px] max-[1250px]:gap-6 max-[1000px]:gap-5 max-[760px]:gap-2.5 max-[760px]:px-5">
+            <button
+              className="flex cursor-pointer items-center gap-2.5 text-left text-[29px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] focus-ring max-[1000px]:text-2xl max-[760px]:gap-2 max-[760px]:text-[20px]"
+              onClick={() => nav("Accueil")}
+              aria-label="BVRM Investissement accueil"
+              suppressHydrationWarning
+            >
+              <img
+                className="block size-16 shrink-0 rounded-full object-contain max-[760px]:size-12"
+                src="/logo-bvrm.jpg"
+                alt="Logo BVRM Investissement"
+                width="64"
+                height="64"
+              />
+              <span className="max-[380px]:hidden">
+                BVRM
+                <small className="mt-[7px] block text-[8px] tracking-[2.3px] max-[760px]:text-[6px] max-[760px]:tracking-[1.7px]">
+                  INVESTISSEMENT
+                </small>
+              </span>
+            </button>
+            <nav
+              className={`ml-auto flex h-full items-center gap-[29px] max-[1250px]:gap-[23px] max-[1000px]:gap-[15px] max-[760px]:absolute max-[760px]:left-0 max-[760px]:right-0 max-[760px]:top-[70px] max-[760px]:h-auto max-[760px]:flex-col max-[760px]:items-stretch max-[760px]:gap-0 max-[760px]:bg-white max-[760px]:px-[22px] max-[760px]:py-[15px] max-[760px]:shadow-[0_15px_25px_#0a2f5c15] ${menu ? "max-[760px]:flex" : "max-[760px]:hidden"}`}
+            >
+              {[
+                "Accueil",
+                "Cotations",
+                "Obligations",
+                "Mon espace",
+                "Assistance",
+              ].map((p) => (
+                <button
+                  key={p}
+                  className={`relative h-full cursor-pointer text-xs font-semibold focus-ring max-[1000px]:text-[10px] max-[760px]:p-[14px] max-[760px]:text-left max-[760px]:text-[13px] ${page === p ? "text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-4 after:h-[3px] after:bg-[#c9a227] after:content-[''] max-[760px]:after:hidden" : ""}`}
+                  onClick={() => nav(p)}
+                  suppressHydrationWarning
+                >
+                  {p}
+                </button>
+              ))}
+            </nav>
+            <Button
+              className="max-[1000px]:text-[10px] max-[760px]:ml-auto max-[760px]:text-[9px] max-[760px]:px-3 max-[760px]:py-2.5 max-[760px]:gap-2 px-[17px]! py-3! gap-3.5!"
+              onClick={() => nav("Ouverture de compte")}
+              suppressHydrationWarning
+            >
+              Ouvrir un compte <ArrowUpRight size={15} />
+            </Button>
+            <button
+              className="hidden cursor-pointer p-[7px] focus-ring max-[760px]:block"
+              aria-label="Ouvrir le menu"
+              onClick={() => setMenu(!menu)}
+              suppressHydrationWarning
+            >
+              {menu ? <X /> : <Menu />}
+            </button>
+          </div>
+        </header>
       )}
       <div
         className={`sticky z-40 flex h-[43px] items-center overflow-hidden border-b border-[#ffffff15] bg-[#08284d] text-[10px] text-white max-[760px]:h-9 print:hidden ${
@@ -811,21 +835,41 @@ export default function Site({
       >
         <div className="z-[2] flex items-center gap-2 whitespace-nowrap border-r border-[#ffffff20] bg-[#08284d] px-[22px] [font-variant-numeric:tabular-nums] max-[760px]:gap-[5px] max-[760px]:px-3 max-[760px]:text-[9px]">
           <span className={dot} />
-          {time || "--:--:--"} <small className="text-[8px] text-[#8299b1] max-[760px]:hidden">ABIDJAN</small>
+          {time || "--:--:--"}{" "}
+          <small className="text-[8px] text-[#8299b1] max-[760px]:hidden">
+            ABIDJAN
+          </small>
         </div>
         <div className="flex h-full flex-1 items-center overflow-hidden">
           <div className="flex w-max animate-marquee">
             {[0, 1].map((copy) => (
-              <div className="flex shrink-0 items-center gap-[35px] pr-[35px] max-[760px]:gap-6" key={copy}>
+              <div
+                className="flex shrink-0 items-center gap-[35px] pr-[35px] max-[760px]:gap-6"
+                key={copy}
+              >
                 {indices.map((s) => (
-                  <span key={s.code} className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]">
-                    <b className="text-[10px] max-[760px]:text-[9px]">{s.name}</b> {fmt(s.price)}{" "}
-                    <em className="not-italic text-[#53db94]">{variation(s.change)}</em>
+                  <span
+                    key={s.code}
+                    className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]"
+                  >
+                    <b className="text-[10px] max-[760px]:text-[9px]">
+                      {s.name}
+                    </b>{" "}
+                    {fmt(s.price)}{" "}
+                    <em className="not-italic text-[#53db94]">
+                      {variation(s.change)}
+                    </em>
                   </span>
                 ))}
                 {stocks.map((s) => (
-                  <span key={s.code} className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]">
-                    <b className="text-[10px] max-[760px]:text-[9px]">{s.code}</b> {fmt(s.price)}{" "}
+                  <span
+                    key={s.code}
+                    className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]"
+                  >
+                    <b className="text-[10px] max-[760px]:text-[9px]">
+                      {s.code}
+                    </b>{" "}
+                    {fmt(s.price)}{" "}
                     <em
                       className={`not-italic ${s.change < 0 ? "text-[#ff6e79]" : s.change === 0 ? "" : "text-[#53db94]"}`}
                     >
@@ -859,7 +903,8 @@ export default function Site({
                 transition={{ duration: 0.6 }}
               >
                 <div className="mb-6 flex items-center gap-[9px] text-[9px] font-bold tracking-[2px] text-[#e0c46c] max-[760px]:mb-[21px] max-[760px]:text-[8px]">
-                  <span className="size-[5px] rounded-full bg-[#c9a227]" /> INVESTIR ICI. CONSTRUIRE DEMAIN.
+                  <span className="size-[5px] rounded-full bg-[#c9a227]" />{" "}
+                  INVESTIR ICI. CONSTRUIRE DEMAIN.
                 </div>
                 <h1 className="text-[46px] font-bold leading-[1.17] tracking-[-1.8px] text-white min-[1450px]:text-[52px] max-[1000px]:text-[38px] max-[760px]:text-[40px] max-[760px]:tracking-[-1.6px]">
                   La Bourse régionale
@@ -907,10 +952,12 @@ export default function Site({
                 </div>
                 <div className="mt-[31px] flex gap-[26px] text-[9px] text-[#bdcbd9] max-[760px]:mt-[23px] max-[760px]:gap-5 max-[760px]:text-[8px]">
                   <span className="flex items-center gap-[7px]">
-                    <LockKeyhole size={15} className="text-[#c9a227]" /> Ouverture 100 % digitale
+                    <LockKeyhole size={15} className="text-[#c9a227]" />{" "}
+                    Ouverture 100 % digitale
                   </span>
                   <span className="flex items-center gap-[7px]">
-                    <Globe2 size={15} className="text-[#c9a227]" /> 8 pays, un même marché
+                    <Globe2 size={15} className="text-[#c9a227]" /> 8 pays, un
+                    même marché
                   </span>
                 </div>
               </motion.div>
@@ -930,8 +977,12 @@ export default function Site({
                 </div>
                 <div className="px-[21px] pt-[18px]">
                   <div className="flex items-center justify-between">
-                    <small className="text-xs text-[#53657b]">BRVM Composite</small>
-                    <span className="text-[7px] tracking-[1px] text-[#97a2af]">INDICE RÉGIONAL</span>
+                    <small className="text-xs text-[#53657b]">
+                      BRVM Composite
+                    </small>
+                    <span className="text-[7px] tracking-[1px] text-[#97a2af]">
+                      INDICE RÉGIONAL
+                    </span>
                   </div>
                   <h2 className="mt-[9px] flex items-center gap-3.5 text-[34px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] [font-variant-numeric:tabular-nums] max-[760px]:text-[30px]">
                     <CountNumber text={fmt(composite.price)} />
@@ -940,31 +991,47 @@ export default function Site({
                     </span>
                   </h2>
                   <div className="max-[760px]:[&_text]:text-[9px]">
-                    <Chart line seed={0} className="mt-1 h-[143px] w-full [&_text]:text-[8px] max-[760px]:h-[140px]" />
+                    <Chart
+                      line
+                      seed={0}
+                      className="mt-1 h-[143px] w-full [&_text]:text-[8px] max-[760px]:h-[140px]"
+                    />
                   </div>
                 </div>
                 <div className="mx-5 border-t border-[#edf1f5]">
                   {stocks.slice(0, 3).map((s) => (
-                    <div key={s.code} className="flex items-center gap-2.5 border-b border-[#edf1f5] py-3">
+                    <div
+                      key={s.code}
+                      className="flex items-center gap-2.5 border-b border-[#edf1f5] py-3"
+                    >
                       <span className="flex h-[29px] w-[29px] items-center justify-center rounded-[7px] bg-[#eef3f8] text-xs font-extrabold text-[#0a2f5c]">
                         {s.code.slice(0, 1)}
                       </span>
                       <span>
                         <b className="text-[11px] text-[#0a2f5c]">{s.name}</b>
-                        <small className="block text-[8px] text-[#99a3af]">{s.code}</small>
+                        <small className="block text-[8px] text-[#99a3af]">
+                          {s.code}
+                        </small>
                       </span>
-                      <span className="ml-auto text-right text-xs font-bold text-[#0a2f5c]" key={s.code}>
+                      <span
+                        className="ml-auto text-right text-xs font-bold text-[#0a2f5c]"
+                        key={s.code}
+                      >
                         <CountNumber text={fmt(s.price)} />
                         <small className={`block ${trend(s.change)}`}>
                           {variation(s.change)}
                         </small>
                       </span>
-                      <Spark up={s.change >= 0} className="ml-3 h-[30px] w-[55px]" />
+                      <Spark
+                        up={s.change >= 0}
+                        className="ml-3 h-[30px] w-[55px]"
+                      />
                     </div>
                   ))}
                 </div>
                 <div className="flex items-center gap-1.5 px-5 py-3 text-[8px] text-[#94a1b0]">
-                  <i className={dot} /> Clôture du {sessionDate} <span className="ml-auto">FCFA · XOF</span>
+                  <i className={dot} /> Clôture du {sessionDate}{" "}
+                  <span className="ml-auto">FCFA · XOF</span>
                 </div>
                 <div className="absolute bottom-[-24px] right-[-23px] flex rotate-1 items-center gap-3 rounded-[9px] border border-[#e8edf2] bg-white px-[18px] py-[13px] text-[10px] font-bold text-[#0a2f5c] shadow-[0_10px_25px_#0002] max-[760px]:bottom-[-20px] max-[760px]:right-[-11px] max-[760px]:px-[13px] max-[760px]:py-[11px] max-[760px]:text-[9px]">
                   <span className="rounded-full bg-[#faf6e8] p-2 text-[#c9a227]">
@@ -987,8 +1054,12 @@ export default function Site({
                 UN MARCHÉ RÉGIONAL. DES AMBITIONS SANS FRONTIÈRES.
               </span>
               <span className="flex items-center gap-[13px] text-[9px] tracking-normal max-[760px]:mt-2.5 max-[760px]:gap-2 max-[760px]:text-[8px]">
-                Côte d’Ivoire <i className="size-[3px] rounded-full bg-[#c9a227]" /> Sénégal <i className="size-[3px] rounded-full bg-[#c9a227]" /> Bénin <i className="size-[3px] rounded-full bg-[#c9a227]" /> Burkina Faso <i className="size-[3px] rounded-full bg-[#c9a227]" />{" "}
-                + 4 pays
+                Côte d’Ivoire{" "}
+                <i className="size-[3px] rounded-full bg-[#c9a227]" /> Sénégal{" "}
+                <i className="size-[3px] rounded-full bg-[#c9a227]" /> Bénin{" "}
+                <i className="size-[3px] rounded-full bg-[#c9a227]" /> Burkina
+                Faso <i className="size-[3px] rounded-full bg-[#c9a227]" /> + 4
+                pays
               </span>
             </div>
           </section>
@@ -998,7 +1069,10 @@ export default function Site({
               className={`${revealClass} mt-[27px] grid grid-cols-[repeat(3,minmax(0,1fr))] items-center gap-[25px] rounded-[10px] border border-[#e6ebf0] bg-white px-5 py-[21px] shadow-[0_4px_20px_#0a2f5c03] max-[1250px]:gap-[15px] max-[760px]:mt-[21px] max-[760px]:grid-cols-1 max-[760px]:gap-[18px] max-[760px]:px-4 max-[760px]:py-[18px]`}
             >
               <div className="col-span-full flex min-w-[230px] items-center gap-[11px] max-[1250px]:min-w-[210px] max-[760px]:min-w-0 max-[760px]:border-b max-[760px]:border-[#edf1f5] max-[760px]:pb-[14px]">
-                <span aria-hidden className="rounded-[7px] bg-[#f0f4f8] px-[9px] py-1 text-[23px] text-[#0a2f5c]">
+                <span
+                  aria-hidden
+                  className="rounded-[7px] bg-[#f0f4f8] px-[9px] py-1 text-[23px] text-[#0a2f5c]"
+                >
                   ▦
                 </span>
                 <b className="text-[11px] text-[#0a2f5c] max-[760px]:text-xs">
@@ -1006,8 +1080,13 @@ export default function Site({
                 </b>
               </div>
               {indices.map((s) => (
-                <div className="block border-l border-[#e9edf2] pl-[22px] max-[1250px]:pl-[15px]" key={s.code}>
-                  <small className="block text-[8px] tracking-[0.5px] text-[#8c98a6]">{s.name}</small>
+                <div
+                  className="block border-l border-[#e9edf2] pl-[22px] max-[1250px]:pl-[15px]"
+                  key={s.code}
+                >
+                  <small className="block text-[8px] tracking-[0.5px] text-[#8c98a6]">
+                    {s.name}
+                  </small>
                   <b className="mt-[3px] flex items-center gap-2.5 whitespace-nowrap text-[15px] text-[#0a2f5c] max-[1250px]:gap-1.5 max-[1250px]:text-[13px] max-[760px]:mt-[5px] max-[760px]:gap-[11px] max-[760px]:text-[19px]">
                     <CountNumber text={fmt(s.price) + " points"} />
                     <span
@@ -1020,12 +1099,17 @@ export default function Site({
               ))}
             </section>
             <section className="pt-[76px] max-[760px]:pt-12">
-              <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
+              <div
+                data-reveal
+                className={`${revealClass} ${sectionHeadingClass}`}
+              >
                 <div>
                   <span className={eyebrowClass}>
                     VOTRE PREMIER INVESTISSEMENT, SIMPLEMENT
                   </span>
-                  <h2 className={h2Class}>Trois étapes. De nouvelles perspectives.</h2>
+                  <h2 className={h2Class}>
+                    Trois étapes. De nouvelles perspectives.
+                  </h2>
                 </div>
                 <p className="mt-[11px] text-right text-[10px] text-[#77818f] max-[760px]:hidden">
                   Un parcours pensé pour vous,
@@ -1078,39 +1162,70 @@ export default function Site({
               </div>
             </section>
             <section className="mt-8 grid grid-cols-3 gap-[26px] border-y border-[#eaf0f4] px-2.5 py-[23px] max-[1000px]:gap-[15px] max-[760px]:mt-[25px] max-[760px]:grid-cols-1 max-[760px]:gap-5 max-[760px]:px-[7px]">
-              <div data-reveal className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}>
+              <div
+                data-reveal
+                className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}
+              >
                 <ShieldCheck className="w-[23px] text-[#ac8d30]" />
                 <span>
-                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">La confiance, par conception.</b>
-                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">Identité vérifiée et opérations contrôlées.</small>
+                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">
+                    La confiance, par conception.
+                  </b>
+                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">
+                    Identité vérifiée et opérations contrôlées.
+                  </small>
                 </span>
               </div>
-              <div data-reveal className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}>
+              <div
+                data-reveal
+                className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}
+              >
                 <Smartphone className="w-[23px] text-[#ac8d30]" />
                 <span>
-                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">Votre marché, dans votre poche.</b>
-                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">Une interface simple, pensée pour le mobile.</small>
+                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">
+                    Votre marché, dans votre poche.
+                  </b>
+                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">
+                    Une interface simple, pensée pour le mobile.
+                  </small>
                 </span>
               </div>
-              <div data-reveal className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}>
+              <div
+                data-reveal
+                className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}
+              >
                 <Globe2 className="w-[23px] text-[#ac8d30]" />
                 <span>
-                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">Investissez près de vos convictions.</b>
-                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">Les entreprises de votre région, accessibles.</small>
+                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">
+                    Investissez près de vos convictions.
+                  </b>
+                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">
+                    Les entreprises de votre région, accessibles.
+                  </small>
                 </span>
               </div>
             </section>
             {table("pt-[76px] max-[760px]:pt-12")}
             {charts}
             <section className="pt-[75px] max-[760px]:pt-12">
-              <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
+              <div
+                data-reveal
+                className={`${revealClass} ${sectionHeadingClass}`}
+              >
                 <div>
-                  <span className={eyebrowClass}>VOS HABITUDES, VOTRE LIBERTÉ</span>
-                  <h2 className={h2Class}>Investir commence avec vos moyens.</h2>
-                  <p className={sectionHeadingPClass}>Deux façons simples d’alimenter votre compte.</p>
+                  <span className={eyebrowClass}>
+                    VOS HABITUDES, VOTRE LIBERTÉ
+                  </span>
+                  <h2 className={h2Class}>
+                    Investir commence avec vos moyens.
+                  </h2>
+                  <p className={sectionHeadingPClass}>
+                    Deux façons simples d’alimenter votre compte.
+                  </p>
                 </div>
                 <span className="flex items-center gap-[7px] text-[9px] text-[#a2aab5] max-[760px]:hidden">
-                  <ShieldCheck size={17} className="text-[#a88b37]" /> Sécurité à chaque étape
+                  <ShieldCheck size={17} className="text-[#a88b37]" /> Sécurité
+                  à chaque étape
                 </span>
               </div>
               <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(240px,0.65fr)] gap-6 max-[900px]:grid-cols-1 max-[760px]:gap-[15px]">
@@ -1128,17 +1243,61 @@ export default function Site({
                         Nouveau
                       </small>
                     </h3>
-                    <p className="mt-2 text-[10px] text-[#77818f]">Votre Mobile Money, au service de vos projets.</p>
+                    <p className="mt-2 text-[10px] text-[#77818f]">
+                      Votre Mobile Money, au service de vos projets.
+                    </p>
                     <div
                       className="mt-5 flex flex-wrap items-center gap-2.5 max-[1000px]:gap-1 max-[760px]:gap-2"
                       aria-label="Moyens de paiement Mobile Money"
                     >
-                      <img className={walletClass("wallet-orange")} src="/images/payments/orange-money.png" alt="Orange Money" width="440" height="440" loading="lazy" />
-                      <img className={walletClass("wallet-mtn")} src="/images/payments/mtn-momo.jpg" alt="MTN MoMo" width="512" height="270" loading="lazy" />
-                      <img className={walletClass("wallet-moov")} src="/images/payments/moov-money.webp" alt="Moov Money" width="512" height="512" loading="lazy" />
-                      <img className={walletClass("wallet-airtel")} src="/images/payments/airtel-money.jpg" alt="Airtel Money" width="512" height="512" loading="lazy" />
-                      <img className={walletClass("wallet-tmoney")} src="/images/payments/t-money.jpg" alt="T-Money" width="512" height="512" loading="lazy" />
-                      <img className={walletClass("wallet-wave")} src="/images/payments/wave.png" alt="Wave" width="800" height="499" loading="lazy" />
+                      <img
+                        className={walletClass("wallet-orange")}
+                        src="/images/payments/orange-money.png"
+                        alt="Orange Money"
+                        width="440"
+                        height="440"
+                        loading="lazy"
+                      />
+                      <img
+                        className={walletClass("wallet-mtn")}
+                        src="/images/payments/mtn-momo.jpg"
+                        alt="MTN MoMo"
+                        width="512"
+                        height="270"
+                        loading="lazy"
+                      />
+                      <img
+                        className={walletClass("wallet-moov")}
+                        src="/images/payments/moov-money.webp"
+                        alt="Moov Money"
+                        width="512"
+                        height="512"
+                        loading="lazy"
+                      />
+                      <img
+                        className={walletClass("wallet-airtel")}
+                        src="/images/payments/airtel-money.jpg"
+                        alt="Airtel Money"
+                        width="512"
+                        height="512"
+                        loading="lazy"
+                      />
+                      <img
+                        className={walletClass("wallet-tmoney")}
+                        src="/images/payments/t-money.jpg"
+                        alt="T-Money"
+                        width="512"
+                        height="512"
+                        loading="lazy"
+                      />
+                      <img
+                        className={walletClass("wallet-wave")}
+                        src="/images/payments/wave.png"
+                        alt="Wave"
+                        width="800"
+                        height="499"
+                        loading="lazy"
+                      />
                     </div>
                   </div>
                   <ArrowUpRight className="ml-auto w-4 text-[#a6b0bd]" />
@@ -1151,8 +1310,12 @@ export default function Site({
                     <Landmark />
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold leading-[1.2] tracking-[-0.4px] text-[#0a2f5c] max-[760px]:text-[13px]">Virement bancaire</h3>
-                    <p className="mt-2 text-[10px] text-[#77818f]">Depuis votre banque en zone UEMOA.</p>
+                    <h3 className="text-sm font-bold leading-[1.2] tracking-[-0.4px] text-[#0a2f5c] max-[760px]:text-[13px]">
+                      Virement bancaire
+                    </h3>
+                    <p className="mt-2 text-[10px] text-[#77818f]">
+                      Depuis votre banque en zone UEMOA.
+                    </p>
                     <span className="mt-[23px] inline-block rounded border border-[#e6ebf1] px-2 py-[3px] text-[9px] text-[#8897a8]">
                       8 pays · Une monnaie · Le FCFA
                     </span>
@@ -1183,7 +1346,9 @@ export default function Site({
                       aria-expanded={faq === i}
                     >
                       {q}
-                      <span className="text-[18px] text-[#9aa7b5]">{faq === i ? "−" : "+"}</span>
+                      <span className="text-[18px] text-[#9aa7b5]">
+                        {faq === i ? "−" : "+"}
+                      </span>
                     </button>
                     {faq === i && <p className={faqAnswerClass}>{a}</p>}
                   </div>
@@ -1229,7 +1394,11 @@ export default function Site({
               data-reveal
               className={`${revealClass} mb-[35px] flex items-center gap-2.5 text-[10px] text-[#97a4b2] max-[760px]:mb-[26px] print:hidden`}
             >
-              <button className="cursor-pointer focus-ring" onClick={() => nav("Accueil")} suppressHydrationWarning>
+              <button
+                className="cursor-pointer focus-ring"
+                onClick={() => nav("Accueil")}
+                suppressHydrationWarning
+              >
                 Accueil
               </button>
               <ChevronRight size={14} />
@@ -1243,11 +1412,19 @@ export default function Site({
             </>
           ) : page === "Obligations" ? (
             <>
-              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>INVESTIR SUR LA DURÉE</span>
-              <h1 data-reveal className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}>
+              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>
+                INVESTIR SUR LA DURÉE
+              </span>
+              <h1
+                data-reveal
+                className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}
+              >
                 Les obligations, une autre perspective.
               </h1>
-              <p data-reveal className={`${revealClass} mb-[30px] text-[#77818f]`}>
+              <p
+                data-reveal
+                className={`${revealClass} mb-[30px] text-[#77818f]`}
+              >
                 Explorez la dette des États et entreprises de la région. Les
                 rendements affichés sont illustratifs et ne sont pas garantis.
               </p>
@@ -1263,7 +1440,10 @@ export default function Site({
                         "RENDEMENT INDICATIF",
                         "",
                       ].map((x, i) => (
-                        <th key={i} className={i === 0 ? thFirstClass : thClass}>
+                        <th
+                          key={i}
+                          className={i === 0 ? thFirstClass : thClass}
+                        >
                           {x}
                         </th>
                       ))}
@@ -1274,7 +1454,9 @@ export default function Site({
                       <tr key={b.code}>
                         <td className={tdFirstClass}>
                           <b>{b.name}</b>
-                          <small className="block text-[9px] text-[#9aa6b4]">{b.code}</small>
+                          <small className="block text-[9px] text-[#9aa6b4]">
+                            {b.code}
+                          </small>
                         </td>
                         <td className={tdClass}>{b.maturity}</td>
                         <td className={tdClass}>{percent(b.coupon)}</td>
@@ -1307,12 +1489,22 @@ export default function Site({
             <Dashboard instrument={instrument} />
           ) : page === "À propos" ? (
             <>
-              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>INVESTIR ICI. CONSTRUIRE DEMAIN.</span>
-              <h1 data-reveal className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}>
+              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>
+                INVESTIR ICI. CONSTRUIRE DEMAIN.
+              </span>
+              <h1
+                data-reveal
+                className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}
+              >
                 Votre avenir prend de la valeur.
               </h1>
-              <div data-reveal className={`${revealClass} ${panelClass} mt-[35px] max-w-[800px]`}>
-                <h2 className={h2Class}>Un pont entre vos projets et votre région.</h2>
+              <div
+                data-reveal
+                className={`${revealClass} ${panelClass} mt-[35px] max-w-[800px]`}
+              >
+                <h2 className={h2Class}>
+                  Un pont entre vos projets et votre région.
+                </h2>
                 <p className="my-5 leading-[1.9] text-[#77818f]">
                   BVRM INVESTISSEMENT a pour vocation de rendre les actions et
                   obligations de la BRVM accessibles aux particuliers de la zone
@@ -1330,7 +1522,9 @@ export default function Site({
                   l’adhésion à la BRVM doivent être documentés et vérifiés avant
                   mise en service.
                 </p>
-                <h3 className={h3Class}>Le marché régional, dans votre poche.</h3>
+                <h3 className={h3Class}>
+                  Le marché régional, dans votre poche.
+                </h3>
                 <p className="my-5 leading-[1.9] text-[#77818f]">
                   Découvrez les valeurs, suivez votre portefeuille et préparez
                   vos ordres depuis votre mobile. Une interface web adaptée à
@@ -1343,11 +1537,19 @@ export default function Site({
             </>
           ) : (
             <>
-              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>NOUS SOMMES À VOS CÔTÉS</span>
-              <h1 data-reveal className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}>
+              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>
+                NOUS SOMMES À VOS CÔTÉS
+              </span>
+              <h1
+                data-reveal
+                className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}
+              >
                 Une question ? Parlons-en.
               </h1>
-              <p data-reveal className={`${revealClass} mb-[30px] text-[#77818f]`}>
+              <p
+                data-reveal
+                className={`${revealClass} mb-[30px] text-[#77818f]`}
+              >
                 Une équipe à votre écoute, une réponse sous 24 heures ouvrées.
               </p>
               <div className="mt-[35px] mb-[50px] grid grid-cols-2 gap-[30px] max-[760px]:grid-cols-1 max-[760px]:gap-[18px]">
@@ -1371,7 +1573,9 @@ export default function Site({
                   </Button>
                 </div>
                 <div data-reveal className={`${revealClass} ${panelClass}`}>
-                  <h2 className="my-5 text-[25px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c]">Écrivez-nous</h2>
+                  <h2 className="my-5 text-[25px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c]">
+                    Écrivez-nous
+                  </h2>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1407,7 +1611,10 @@ export default function Site({
               <div data-reveal className={`${revealClass} ${faqListClass}`}>
                 {faqs.map(([q, a], i) => (
                   <div key={q} className={faqItemClass}>
-                    <button className={faqButtonClass} onClick={() => setFaq(faq === i ? -1 : i)}>
+                    <button
+                      className={faqButtonClass}
+                      onClick={() => setFaq(faq === i ? -1 : i)}
+                    >
                       {q}
                       <ChevronDown size={17} className="text-[#9aa7b5]" />
                     </button>
@@ -1420,44 +1627,75 @@ export default function Site({
         </main>
       )}
       {page !== "Mon espace" && (
-      <footer className="mx-auto max-w-[1184px] border-t border-[#e8edf3] pb-[23px] pt-[30px] max-[1250px]:mx-[35px] max-[760px]:mx-5 print:hidden">
-        <div data-reveal className={`${revealClass} flex items-center gap-[29px] max-[760px]:flex-wrap max-[760px]:gap-5`}>
-          <button
-            className="flex cursor-pointer items-center gap-2.5 text-left text-[23px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] focus-ring"
-            onClick={() => nav("Accueil")}
-            suppressHydrationWarning
+        <footer className="mx-auto max-w-[1184px] border-t border-[#e8edf3] pb-[23px] pt-[30px] max-[1250px]:mx-[35px] max-[760px]:mx-5 print:hidden">
+          <div
+            data-reveal
+            className={`${revealClass} flex items-center gap-[29px] max-[760px]:flex-wrap max-[760px]:gap-5`}
           >
-            <img
-              className="block size-[58px] shrink-0 rounded-full object-contain max-[760px]:size-[52px]"
-              src="/logo-bvrm.jpg"
-              alt="Logo BVRM Investissement"
-              width="64"
-              height="64"
-            />
-            <span>
-              BVRM<small className="mt-[7px] block text-[6px] tracking-[2.3px]">INVESTISSEMENT</small>
-            </span>
-          </button>
-          <p className="text-[10px] text-[#77818f] max-[760px]:text-[9px]">Investir ici. Construire demain.</p>
-          <div className="ml-auto flex gap-[25px] text-[9px] text-[#6d7b8f] max-[760px]:ml-0 max-[760px]:w-full max-[760px]:gap-5 max-[760px]:text-[8px]">
-            <button className="cursor-pointer focus-ring" onClick={() => nav("À propos")} suppressHydrationWarning>À propos</button>
-            <button className="cursor-pointer focus-ring" onClick={() => window.location.assign("/espace#releves")} suppressHydrationWarning>
-              Relevés et attestations
+            <button
+              className="flex cursor-pointer items-center gap-2.5 text-left text-[23px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] focus-ring"
+              onClick={() => nav("Accueil")}
+              suppressHydrationWarning
+            >
+              <img
+                className="block size-[58px] shrink-0 rounded-full object-contain max-[760px]:size-[52px]"
+                src="/logo-bvrm.jpg"
+                alt="Logo BVRM Investissement"
+                width="64"
+                height="64"
+              />
+              <span>
+                BVRM
+                <small className="mt-[7px] block text-[6px] tracking-[2.3px]">
+                  INVESTISSEMENT
+                </small>
+              </span>
             </button>
-            <button className="cursor-pointer focus-ring" onClick={() => nav("Assistance")} suppressHydrationWarning>Assistance</button>
-            <button className="cursor-pointer focus-ring" onClick={() => window.location.assign("/back-office")} suppressHydrationWarning>
-              Espace administrateur
-            </button>
+            <p className="text-[10px] text-[#77818f] max-[760px]:text-[9px]">
+              Investir ici. Construire demain.
+            </p>
+            <div className="ml-auto flex gap-[25px] text-[9px] text-[#6d7b8f] max-[760px]:ml-0 max-[760px]:w-full max-[760px]:gap-5 max-[760px]:text-[8px]">
+              <button
+                className="cursor-pointer focus-ring"
+                onClick={() => nav("À propos")}
+                suppressHydrationWarning
+              >
+                À propos
+              </button>
+              <button
+                className="cursor-pointer focus-ring"
+                onClick={() => window.location.assign("/espace#releves")}
+                suppressHydrationWarning
+              >
+                Relevés et attestations
+              </button>
+              <button
+                className="cursor-pointer focus-ring"
+                onClick={() => nav("Assistance")}
+                suppressHydrationWarning
+              >
+                Assistance
+              </button>
+              <button
+                className="cursor-pointer focus-ring"
+                onClick={() => window.location.assign("/back-office")}
+                suppressHydrationWarning
+              >
+                Espace administrateur
+              </button>
+            </div>
           </div>
-        </div>
-        <div data-reveal className={`${revealClass} mt-[30px] flex justify-between border-t border-[#edf1f5] pt-[17px] text-[7px] text-[#a3adba] max-[760px]:mt-[23px] max-[760px]:flex-col max-[760px]:gap-[9px]`}>
-          <span>© {new Date().getFullYear()} BVRM INVESTISSEMENT</span>
-          <span>
-            Les investissements comportent un risque de perte en capital.
-          </span>
-          <span>Prototype · Données illustratives</span>
-        </div>
-      </footer>
+          <div
+            data-reveal
+            className={`${revealClass} mt-[30px] flex justify-between border-t border-[#edf1f5] pt-[17px] text-[7px] text-[#a3adba] max-[760px]:mt-[23px] max-[760px]:flex-col max-[760px]:gap-[9px]`}
+          >
+            <span>© {new Date().getFullYear()} BVRM INVESTISSEMENT</span>
+            <span>
+              Les investissements comportent un risque de perte en capital.
+            </span>
+            <span>Prototype · Données illustratives</span>
+          </div>
+        </footer>
       )}
       <button
         className="fixed bottom-[25px] right-[25px] z-[45] flex size-12 cursor-pointer items-center justify-center rounded-full border border-[#ffffff50] bg-[#0a2f5c] text-white shadow-[0_5px_20px_#0a2f5c30] focus-ring max-[760px]:bottom-[17px] max-[760px]:right-[17px] max-[760px]:size-[43px] print:hidden"
@@ -1474,7 +1712,11 @@ export default function Site({
         >
           <ShieldCheck size={20} />
           {notice}
-          <button className="ml-auto cursor-pointer focus-ring" onClick={() => setNotice("")} aria-label="Fermer">
+          <button
+            className="ml-auto cursor-pointer focus-ring"
+            onClick={() => setNotice("")}
+            aria-label="Fermer"
+          >
             <X size={17} />
           </button>
         </div>
@@ -1483,7 +1725,10 @@ export default function Site({
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[90] bg-[#062344aa] backdrop-blur-[5px]" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-[95] max-h-[92vh] w-[460px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-[14px] bg-white p-8 shadow-[0_20px_100px_#0003] max-[760px]:px-[23px] max-[760px]:py-[28px]">
-            <Dialog.Close className="absolute right-4 top-4 cursor-pointer text-[#8e9bad] focus-ring" aria-label="Fermer">
+            <Dialog.Close
+              className="absolute right-4 top-4 cursor-pointer text-[#8e9bad] focus-ring"
+              aria-label="Fermer"
+            >
               <X />
             </Dialog.Close>
             <span className={eyebrowClass}>ORDRE DE DÉMONSTRATION</span>
