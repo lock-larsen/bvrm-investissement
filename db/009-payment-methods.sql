@@ -176,7 +176,11 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION bvrm.request_deposit(numeric, text, text, text) FROM PUBLIC;
+-- Le nouveau propriétaire doit avoir CREATE sur le schéma le temps du transfert
+-- (même pattern que 007-activation.sql).
+GRANT CREATE ON SCHEMA bvrm TO bvrm_core;
 ALTER FUNCTION bvrm.request_deposit(numeric, text, text, text) OWNER TO bvrm_core;
+REVOKE CREATE ON SCHEMA bvrm FROM bvrm_core;
 GRANT EXECUTE ON FUNCTION bvrm.request_deposit(numeric, text, text, text) TO bvrm_runtime;
 
 COMMIT;
