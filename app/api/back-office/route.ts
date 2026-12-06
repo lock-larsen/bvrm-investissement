@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   const email = staffEmailFromRequest(request);
   if (!email) return reply({ error: 'Connexion admin requise.' }, 401);
   try {
-    const [requests] = await staffRun(db => [db`select o.id, o.kind, o.amount, o.channel, o.serial_code,
+    const [requests, kycCases] = await staffRun(db => [
+      db`select o.id, o.kind, o.amount, o.channel, o.serial_code,
         o.is_activation, o.status, o.created_at, o.credited_at, o.contact_email,
         u.first_name, u.last_name, k.status as kyc_status
       from bvrm.operation_request o
@@ -25,8 +26,19 @@ export async function GET(request: Request) {
       left join bvrm.kyc_case k on k.user_id = o.user_id
       where o.kind in ('deposit', 'withdrawal')
       order by (o.status = 'pending') desc, o.created_at desc
-      limit 100`]);
-    return reply({ email, requests });
+      limit 100`,
+      db`select u.user_id, u.first_name, u.last_name, k.status, k.submitted_at, k.decided_at,
+        (select count(*)::int from bvrm.document d where d.user_id = u.user_id) as document_count,
+        (select o.contact_email from bvrm.operation_request o
+          where o.user_id = u.user_id and o.contact_email is not null
+          order by o.created_at desc limit 1) as contact_email
+      from bvrm.kyc_case k
+      join bvrm.users u on u.user_id = k.user_id
+      where k.status <> 'draft'
+      order by (k.status = 'submitted') desc, k.submitted_at desc nulls last
+      limit 100`,
+    ]);
+    return reply({ email, requests, kycCases });
   } catch (error) {
     console.error('[back-office] Lecture des demandes impossible.', error);
     if (error instanceof DatabaseUnavailableError) return reply({ error: 'Base de données temporairement indisponible.' }, 503);
@@ -90,6 +102,14 @@ export async function POST(request: Request) {
       if (!demand) return reply({ error: 'Demande introuvable.' }, 404);
       const [[decided]] = await staffRun(db => [db`update bvrm.kyc_case set status=${body.decision}
         where user_id=${demand.user_id} and status='submitted' returning user_id`]);
+      if (!decided) return reply({ error: 'Dossier déjà décidé ou non soumis.' }, 409);
+      return reply({ ok: true });
+    }
+
+    if (body.action === 'kyc-decision') {
+      if (!uuid(body.userId) || !['approved', 'rejected'].includes(body.decision)) return reply({}, 400);
+      const [[decided]] = await staffRun(db => [db`update bvrm.kyc_case set status=${body.decision}
+        where user_id=${body.userId} and status='submitted' returning user_id`]);
       if (!decided) return reply({ error: 'Dossier déjà décidé ou non soumis.' }, 409);
       return reply({ ok: true });
     }
