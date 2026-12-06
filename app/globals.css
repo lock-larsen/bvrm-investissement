@@ -15,6 +15,7 @@
   --animate-bo-ring: bo-ring 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-bo-flash: bo-flash 1.6s ease-in-out both;
   --animate-avatar-ring: avatar-ring 2.4s ease-in-out infinite;
+  --animate-avatar-shine: avatar-shine 3.6s ease-in-out infinite;
 
   @keyframes marquee {
     to {
@@ -113,6 +114,15 @@
   @keyframes bo-ring {
     from {
       stroke-dashoffset: var(--bo-from, 260);
+    }
+  }
+  @keyframes avatar-shine {
+    0%,
+    55% {
+      transform: translateX(-130%) skewX(-18deg);
+    }
+    100% {
+      transform: translateX(240%) skewX(-18deg);
     }
   }
   @keyframes avatar-ring {

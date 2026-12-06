@@ -837,9 +837,10 @@ export default function Site({
                         >
                           <span
                             aria-hidden="true"
-                            className="animate-avatar-ring flex size-8 items-center justify-center rounded-full border-2 border-[#c9a227] bg-gradient-to-br from-[#0a2f5c] to-[#08284d] text-[11px] font-bold tracking-[0.5px] text-white transition-transform duration-200 hover:scale-110 motion-reduce:animate-none max-[760px]:size-9"
+                            className="animate-avatar-ring relative flex size-8 items-center justify-center overflow-hidden rounded-full border-2 border-[#0a2f5c] bg-gradient-to-br from-[#ecd27a] via-[#c9a227] to-[#9c7d1e] text-[11px] font-bold tracking-[0.5px] text-[#0a2f5c] shadow-[0_2px_10px_#c9a22766] transition-transform duration-200 hover:scale-110 motion-reduce:animate-none max-[760px]:size-9"
                           >
                             {initials}
+                            <span className="animate-avatar-shine pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent motion-reduce:hidden" />
                           </span>
                           <span className="absolute -bottom-0.5 -right-0.5 size-[9px] rounded-full bg-[#2dd17b] shadow-[0_0_7px_#2dd17b90] ring-2 ring-white" />
                         </span>
