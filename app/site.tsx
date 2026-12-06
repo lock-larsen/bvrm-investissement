@@ -759,7 +759,7 @@ export default function Site({
           </div>
           <Link
             href="/connexion"
-            className="bg-[#002e6a] text-white rounded-lg py-2 px-2.5 mt-[25px] w-full p-3! text-[9px]!"
+            className="bg-[#002e6a] text-white w-full rounded-lg py-2 px-2.5 mt-[25px] w-full p-3! text-[9px]!"
           >
             Commencer à investir <ArrowUpRight size={17} />
           </Link>
