@@ -468,7 +468,7 @@ export default function Site({
           <button
             key={tab}
             className="relative flex cursor-pointer items-center gap-2 text-[11px] text-[#96a0ad] focus-ring"
-            onClick={() => nav(tab)}
+            onClick={() => nav(tab === "Actions" ? "Cotations" : tab)}
           >
             {tab} <ArrowUpRight size={14} />
           </button>
