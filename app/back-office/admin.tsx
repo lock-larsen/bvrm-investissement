@@ -149,6 +149,8 @@ export default function Admin() {
     setKycCases(data.kycCases ?? []);
     setOrders(data.orders ?? []);
     setInvestors(data.investors ?? []);
+    if (data.degraded?.orders || data.degraded?.investors)
+      setMessage('Onglets Ordres et Investisseurs indisponibles : la migration 010 n\'est pas appliquée sur la base connectée (voir /api/diagnostic?probe=back-office).');
     setState('ready');
   }, []);
 

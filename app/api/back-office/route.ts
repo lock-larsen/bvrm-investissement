@@ -79,7 +79,7 @@ export async function GET(request: Request) {
     }
   }
   try {
-    const [requests, kycCases, orders, investors] = await staffRun(db => [
+    const [requests, kycCases] = await staffRun(db => [
       db`select o.id, o.kind, o.amount, o.channel, p.name as provider_name, o.serial_code,
         o.is_activation, o.status, o.created_at, o.credited_at, o.contact_email,
         u.first_name, u.last_name, k.status as kyc_status
@@ -100,10 +100,16 @@ export async function GET(request: Request) {
       where k.status <> 'draft'
       order by (k.status = 'submitted') desc, k.submitted_at desc nulls last
       limit 100`,
-      db`select ${orderColumns} ${orderFrom}
-        order by (t.status = 'pending') desc, t.created_at desc
-        limit 200`,
-      db`select u.user_id, u.first_name, u.last_name, u.phone, u.country_code,
+    ]);
+    let orders: unknown[] = [];
+    let investors: unknown[] = [];
+    let degraded: { orders: boolean; investors: boolean } | undefined;
+    try {
+      [orders, investors] = await staffRun(db => [
+        db`select ${orderColumns} ${orderFrom}
+          order by (t.status = 'pending') desc, t.created_at desc
+          limit 200`,
+        db`select u.user_id, u.first_name, u.last_name, u.phone, u.country_code,
           u.created_at, u.activated_at, k.status as kyc_status,
           (select o.contact_email from bvrm.operation_request o
             where o.user_id = u.user_id and o.contact_email is not null
@@ -121,8 +127,12 @@ export async function GET(request: Request) {
         left join bvrm.cash_account c on c.user_id = u.user_id
         order by u.created_at desc
         limit 200`,
-    ]);
-    return reply({ email, requests, kycCases, orders, investors });
+      ]);
+    } catch (error) {
+      console.error('[back-office] Ordres et investisseurs indisponibles (migration 010 appliquée sur cette base ?).', error);
+      degraded = { orders: true, investors: true };
+    }
+    return reply({ email, requests, kycCases, orders, investors, degraded });
   } catch (error) {
     console.error('[back-office] Lecture des demandes impossible.', error);
     if (error instanceof DatabaseUnavailableError) return reply({ error: 'Base de données temporairement indisponible.' }, 503);
