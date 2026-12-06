@@ -737,7 +737,8 @@ export default function Site({
             <ChartNoAxesCombined />
           </div>
           <h3 className="text-[20px] font-bold leading-[1.35] tracking-[-0.035em] text-[#0a2f5c]">
-            Votre prochaine décision <br className="max-[760px]:hidden" />
+            Votre prochaine décision
+            <br className="max-[760px]:hidden" />
             commence ici.
           </h3>
           <p className="mb-5 mt-3 text-[10px] leading-[1.9] text-[#77818f] max-[760px]:mb-4 max-[760px]:max-w-[320px] max-[760px]:text-[11px]">
@@ -756,7 +757,10 @@ export default function Site({
             <Check size={16} className="text-[#b29847]" /> Vous gardez le
             contrôle
           </div>
-          <Link href="/connexion" className="mt-[25px] w-full p-3! text-[9px]!">
+          <Link
+            href="/connexion"
+            className="bg-[#002e6a] text-white rounded-lg py-2 px-2.5 mt-[25px] w-full p-3! text-[9px]!"
+          >
             Commencer à investir <ArrowUpRight size={17} />
           </Link>
         </aside>
