@@ -10,13 +10,14 @@ export async function GET() {
   try {
     const account = await investor();
     if (!account) return reply({ error: 'Connexion requise.' }, 401);
-    const [[profile], documents, [wallet], positions, orders, operations] = await account.run(db => [
+    const [[profile], documents, [wallet], positions, orders, operations, providers] = await account.run(db => [
       db`select * from bvrm.account_status`,
       db`select id,kind,mime_type,byte_size,status,created_at from bvrm.document order by created_at desc limit 30`,
       db`select available,reserved from bvrm.cash_account`,
       db`select i.code,h.available,h.reserved from bvrm.holding h join bvrm.instrument i on i.id=h.instrument_id where h.available+h.reserved>0 order by i.code`,
       db`select o.id,i.code,o.side,o.order_type,o.quantity,o.unit_price,o.gross,o.fee,o.status,o.created_at from bvrm.trade_order o join bvrm.instrument i on i.id=o.instrument_id order by o.created_at desc limit 100`,
-      db`select id,kind,amount,channel,status,serial_code,is_activation,credited_at,created_at from bvrm.operation_request order by created_at desc limit 30`,
+      db`select id,kind,amount,channel,provider,status,serial_code,is_activation,credited_at,created_at from bvrm.operation_request order by created_at desc limit 30`,
+      db`select slug,kind,name,logo_url,countries from bvrm.payment_provider where active order by kind, position, name`,
     ]);
     return reply({
       profile: profile ?? null,
@@ -25,6 +26,7 @@ export async function GET() {
       orders,
       operations,
       documents,
+      providers,
       activated: !!profile?.activated_at,
       email: account.user.email,
       name: account.user.name,
@@ -91,14 +93,15 @@ export async function POST(request: Request) {
       const { kind, amount, channel } = body;
       if (!['deposit', 'withdrawal', 'certificate'].includes(kind)) return reply({}, 400);
       if (kind !== 'certificate' && (!Number.isSafeInteger(amount) || amount < 1
-        || amount > 100000000 || !['mobile_money', 'bank'].includes(channel))) return reply({ error: 'Montant ou canal invalide.' }, 400);
+        || amount > 100000000 || !['mobile_money', 'bank'].includes(channel)
+        || typeof body.provider !== 'string' || !/^[a-z0-9-]{1,60}$/.test(body.provider))) return reply({ error: 'Montant, canal ou moyen de paiement invalide.' }, 400);
       if (kind === 'deposit') {
         const [[row]] = await account.run(db =>
-          [db`select bvrm.request_deposit(${amount}::numeric,${channel},${account.user.email}) as serial_code`]);
+          [db`select bvrm.request_deposit(${amount}::numeric,${channel},${account.user.email},${body.provider}) as serial_code`]);
         return reply({ ok: true, serialCode: row.serial_code });
       }
-      await account.run(db => [db`insert into bvrm.operation_request(user_id,kind,amount,channel)
-        values(current_setting('bvrm.user_id')::uuid,${kind},${kind === 'certificate' ? null : amount}::numeric,${kind === 'certificate' ? null : channel})`]);
+      await account.run(db => [db`insert into bvrm.operation_request(user_id,kind,amount,channel,provider)
+        values(current_setting('bvrm.user_id')::uuid,${kind},${kind === 'certificate' ? null : amount}::numeric,${kind === 'certificate' ? null : channel},${kind === 'certificate' ? null : body.provider})`]);
     } else if (body.action === 'kyc') {
       const [[submitted]] = await account.run(db => [db`update bvrm.kyc_case set status='submitted'
         where status in ('draft','rejected') returning status`]);
