@@ -440,10 +440,7 @@ export default function Site({
         window.location.assign(
           "/espace?titre=" + encodeURIComponent(selected.code),
         );
-      else
-        setNotice(
-          "Ordre de démonstration enregistré. Consultez Mon espace → Ordres.",
-        );
+      else setNotice("Ordre enregistré. Consultez 'Mon espace' → Ordres.");
     } catch {
       setNotice(
         "Impossible de confirmer l’ordre. Réessayez sans modifier les paramètres.",
@@ -759,9 +756,10 @@ export default function Site({
           </div>
           <Link
             href="/connexion"
-            className="bg-[#002e6a] text-white w-full rounded-lg py-2 px-2.5 mt-[25px] w-full p-3! text-[9px]!"
+            className="bg-[#002e6a] flex  text-white rounded-lg py-2 px-2.5 mt-8 p-3! text-[9px]!"
           >
-            Commencer à investir <ArrowUpRight size={17} />
+            Commencer à investir
+            <ArrowUpRight size={17} />
           </Link>
         </aside>
       </div>
