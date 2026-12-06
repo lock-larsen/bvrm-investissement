@@ -41,7 +41,7 @@ import { countries, isStrongPassword } from '../../lib/onboarding';
 type Row = Record<string, string>;
 type Account = {
   email: string; name?: string; profile: Row | null; wallet: Row; positions: Row[]; orders: Row[];
-  documents: Row[]; operations: Row[]; activated: boolean;
+  documents: Row[]; operations: Row[]; providers: Row[]; activated: boolean;
 };
 type SectionId = 'dashboard' | 'ordres' | 'operations' | 'documents' | 'releves' | 'assistance' | 'profil';
 type Tone = 'green' | 'amber' | 'red' | 'blue' | 'gray';
@@ -54,8 +54,10 @@ const kycBadgeStyles: Record<string, string> = { approved: 'bg-[#e7f6ee] text-[#
 const opLabel = (o: Row) => o.kind === 'deposit' ? (o.is_activation ? 'Dépôt d’activation' : 'Dépôt') : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation';
 const opStatus = (o: Row) => o.kind === 'deposit' && o.status === 'pending' ? 'En attente de confirmation de l’agent' : status[o.status] ?? o.status;
 const channelLabel = (channel: string) => channel === 'mobile_money' ? 'Mobile Money' : 'Virement bancaire';
-const waLink = (serial: string, amount: number, channel: string, name: string) =>
-  `https://wa.me/?text=${encodeURIComponent(`Bonjour, je souhaite créditer mon compte BVRM.\nNuméro de série : ${serial}\nMontant : ${fmt(amount)} FCFA\nMoyen de paiement : ${channelLabel(channel)}\nTitulaire : ${name}`)}`;
+const providerLabel = (providers: Row[], slug?: string | null) => slug ? providers.find(p => p.slug === slug)?.name ?? '' : '';
+const providerInitials = (name: string) => name.split(/[\s'’\-()]+/).filter(Boolean).slice(0, 2).map(w => w[0]!).join('').toUpperCase();
+const waLink = (serial: string, amount: number, channel: string, name: string, provider?: string) =>
+  `https://wa.me/?text=${encodeURIComponent(`Bonjour, je souhaite créditer mon compte BVRM.\nNuméro de série : ${serial}\nMontant : ${fmt(amount)} FCFA\nMoyen de paiement : ${provider || channelLabel(channel)}\nTitulaire : ${name}`)}`;
 const sections: { id: SectionId; label: string; icon: ComponentType<{ size?: number | string; className?: string }> }[] = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
   { id: 'ordres', label: 'Ordres et portefeuille', icon: TrendingUp },
@@ -344,10 +346,11 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [requestId, setRequestId] = useState('');
   const [kind, setKind] = useState('deposit');
   const [channel, setChannel] = useState('mobile_money');
+  const [provider, setProvider] = useState('');
   const [amount, setAmount] = useState('');
   const [idKind, setIdKind] = useState('identity-card');
   const [copied, setCopied] = useState(false);
-  const [lastDeposit, setLastDeposit] = useState<{ serial: string; amount: number; channel: string } | null>(null);
+  const [lastDeposit, setLastDeposit] = useState<{ serial: string; amount: number; channel: string; providerName: string } | null>(null);
   const [opModal, setOpModal] = useState<Row | null>(null);
   const [orderModal, setOrderModal] = useState<Row | null>(null);
   const [docModal, setDocModal] = useState<Row | null>(null);
@@ -759,7 +762,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                         <tr key={o.id} className="cursor-pointer transition-colors duration-150 hover:bg-[#f6f9fc]" onClick={() => { setSection('operations'); setOpModal(o); }}>
                           <td className={`${td} ${num}`}>{dtFR(o.created_at)}</td>
                           <td className={td}><span className="font-bold text-[#0a2f5c]">{opLabel(o)}</span>{o.serial_code && <small className="ml-2 text-[9px] text-[#98a4b3]">{o.serial_code}</small>}</td>
-                          <td className={td}>{o.kind === 'certificate' ? '—' : channelLabel(o.channel ?? '')}</td>
+                          <td className={td}>{o.kind === 'certificate' ? '—' : `${channelLabel(o.channel ?? '')}${o.provider ? ` · ${providerLabel(account.providers, o.provider)}` : ''}`}</td>
                           <td className={`${td} font-bold text-[#0a2f5c] ${num}`}>{o.amount ? `${fmt(Number(o.amount))} FCFA` : '—'}</td>
                           <td className={td}><Pill tone={o.kind === 'deposit' && o.status === 'pending' ? 'amber' : statusTone[o.status] ?? 'gray'}>{opStatus(o)}</Pill></td>
                           <td className={`${td} text-right`}><Eye size={14} className="ml-auto text-[#a6b2c1]" /></td>
@@ -924,8 +927,8 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                 e.preventDefault();
                 const amt = Number(amount);
                 run(async () => {
-                  const result = await send({ action: 'operation', kind, amount: amt, channel }) as { serialCode?: string };
-                  if (kind === 'deposit' && result?.serialCode) setLastDeposit({ serial: result.serialCode, amount: amt, channel });
+                  const result = await send({ action: 'operation', kind, amount: amt, channel, provider }) as { serialCode?: string };
+                  if (kind === 'deposit' && result?.serialCode) setLastDeposit({ serial: result.serialCode, amount: amt, channel, providerName: providerLabel(account.providers, provider) });
                   setAmount('');
                 }, kind === 'deposit' ? 'Demande enregistrée : envoyez le numéro de série à votre agent sur WhatsApp.' : 'Demande enregistrée.');
               }}>
@@ -938,12 +941,24 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                     { id: 'mobile_money', icon: Smartphone, text: 'Mobile Money' },
                     { id: 'bank', icon: Landmark, text: 'Virement bancaire' },
                   ].map(c => (
-                    <button type="button" key={c.id} className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all duration-150 focus-ring ${channel === c.id ? 'border-[#c9a227] bg-[#fdf9ec] shadow-[0_0_0_1px_#c9a227]' : 'border-[#dde5ed] bg-white hover:bg-[#f6f9fc]'}`} onClick={() => setChannel(c.id)} aria-pressed={channel === c.id}>
+                    <button type="button" key={c.id} className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all duration-150 focus-ring ${channel === c.id ? 'border-[#c9a227] bg-[#fdf9ec] shadow-[0_0_0_1px_#c9a227]' : 'border-[#dde5ed] bg-white hover:bg-[#f6f9fc]'}`} onClick={() => { setChannel(c.id); setProvider(''); }} aria-pressed={channel === c.id}>
                       <c.icon size={18} className={channel === c.id ? 'text-[#a4862a]' : 'text-[#8794a5]'} />
                       <span className={`text-[11px] font-bold ${channel === c.id ? 'text-[#0a2f5c]' : 'text-[#5c6b7d]'}`}>{c.text}</span>
                     </button>
                   ))}
                 </div>
+                <div className="grid w-full grid-cols-2 gap-3 min-[560px]:grid-cols-3" role="group" aria-label={channel === 'mobile_money' ? 'Choix de l\'opérateur Mobile Money' : 'Choix de la banque'}>
+                  {account.providers.filter(p => p.kind === channel).map(p => (
+                    <button type="button" key={p.slug} className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition-all duration-150 focus-ring ${provider === p.slug ? 'border-[#c9a227] bg-[#fdf9ec] shadow-[0_0_0_1px_#c9a227]' : 'border-[#dde5ed] bg-white hover:bg-[#f6f9fc]'}`} onClick={() => setProvider(p.slug)} aria-pressed={provider === p.slug}>
+                      {p.logo_url
+                        ? <img src={p.logo_url} alt="" className="h-8 w-auto max-w-full object-contain" loading="lazy" />
+                        : <span className="flex h-8 min-w-8 items-center justify-center rounded-md bg-[#f1f4f8] px-1.5 text-[11px] font-bold text-[#0a2f5c]">{providerInitials(p.name)}</span>}
+                      <span className={`text-[10px] font-bold leading-tight ${provider === p.slug ? 'text-[#0a2f5c]' : 'text-[#5c6b7d]'}`}>{p.name}</span>
+                      {p.countries && <span className="line-clamp-2 text-[8px] leading-tight text-[#98a4b3]">{p.countries}</span>}
+                    </button>
+                  ))}
+                </div>
+                {!provider && <p className="text-[10px] text-[#77818f]">Sélectionnez {channel === 'mobile_money' ? 'un opérateur Mobile Money' : 'une banque'} pour continuer.</p>}
                 <label className={`w-full ${label}`}>Montant en FCFA
                   <input className={field} type="number" value={amount} onChange={e => setAmount(e.target.value)} min={kind === 'deposit' ? minDeposit : 1} required placeholder={kind === 'deposit' ? `Min. ${fmt(minDeposit)}` : 'Montant souhaité'} />
                 </label>
@@ -954,15 +969,15 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                     ))}
                   </div>
                 )}
-                <Button type="submit" disabled={busy || !amount}>Enregistrer la demande</Button>
+                <Button type="submit" disabled={busy || !amount || !provider}>Enregistrer la demande</Button>
               </form>
               {lastDeposit && (
                 <div className="mx-6 mb-6 rounded-xl border border-[#ecdfa8] bg-[#fdf9ec] p-5">
                   <small className="text-[9px] font-bold uppercase tracking-[1.2px] text-[#8a6d1a]">Numéro de série</small>
                   <code className="mt-1 block text-[15px] font-bold tracking-[1px] text-[#0a2f5c]">{lastDeposit.serial}</code>
                   <button className="mt-2 flex cursor-pointer items-center gap-1.5 text-[10px] font-bold text-[#8a6d1a] hover:underline focus-ring" onClick={() => copySerial(lastDeposit.serial)}>{copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copié' : 'Copier'}</button>
-                  <p className="mt-2 text-[10px] leading-[1.7] text-[#6d5a1c]">{fmt(lastDeposit.amount)} FCFA · {channelLabel(lastDeposit.channel)} · En attente de confirmation de l’agent : envoyez ce numéro à votre agent par WhatsApp.</p>
-                  <a className="mt-3 inline-flex items-center gap-2 text-[10px] font-bold text-[#0a2f5c] hover:underline focus-ring" href={waLink(lastDeposit.serial, lastDeposit.amount, lastDeposit.channel, account.profile.full_name)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> Envoyer à mon agent sur WhatsApp</a>
+                  <p className="mt-2 text-[10px] leading-[1.7] text-[#6d5a1c]">{fmt(lastDeposit.amount)} FCFA · {lastDeposit.providerName || channelLabel(lastDeposit.channel)} · En attente de confirmation de l’agent : envoyez ce numéro à votre agent par WhatsApp.</p>
+                  <a className="mt-3 inline-flex items-center gap-2 text-[10px] font-bold text-[#0a2f5c] hover:underline focus-ring" href={waLink(lastDeposit.serial, lastDeposit.amount, lastDeposit.channel, account.profile.full_name, lastDeposit.providerName)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> Envoyer à mon agent sur WhatsApp</a>
                 </div>
               )}
             </section>
@@ -983,7 +998,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                         <tr key={o.id} className="cursor-pointer transition-colors duration-150 hover:bg-[#f6f9fc]" onClick={() => setOpModal(o)}>
                           <td className={`${td} ${num}`}>{dtFR(o.created_at)}</td>
                           <td className={`${td} font-bold text-[#0a2f5c]`}>{opLabel(o)}</td>
-                          <td className={td}>{o.kind === 'certificate' ? '—' : channelLabel(o.channel ?? '')}</td>
+                          <td className={td}>{o.kind === 'certificate' ? '—' : `${channelLabel(o.channel ?? '')}${o.provider ? ` · ${providerLabel(account.providers, o.provider)}` : ''}`}</td>
                           <td className={`${td} ${num}`}>{o.serial_code ?? '—'}</td>
                           <td className={`${td} font-bold text-[#0a2f5c] ${num}`}>{o.amount ? `${fmt(Number(o.amount))} FCFA` : '—'}</td>
                           <td className={td}><Pill tone={o.kind === 'deposit' && o.status === 'pending' ? 'amber' : statusTone[o.status] ?? 'gray'}>{opStatus(o)}</Pill></td>
@@ -1208,7 +1223,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         {opModal && <div>
           <dl>
             <DetailRow k="Date de demande">{dtFR(opModal.created_at)}</DetailRow>
-            {opModal.kind !== 'certificate' && <DetailRow k="Canal">{channelLabel(opModal.channel ?? '')}</DetailRow>}
+            {opModal.kind !== 'certificate' && <DetailRow k="Canal">{channelLabel(opModal.channel ?? '')}{opModal.provider ? ` · ${providerLabel(account.providers, opModal.provider)}` : ''}</DetailRow>}
             {opModal.is_activation && <DetailRow k="Nature">Dépôt d’activation du compte</DetailRow>}
             {opModal.serial_code && <DetailRow k="Numéro de série">{opModal.serial_code}</DetailRow>}
             <DetailRow k="Montant">{opModal.amount ? `${fmt(Number(opModal.amount))} FCFA` : '—'}</DetailRow>
@@ -1223,7 +1238,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           {opModal.kind === 'deposit' && opModal.status === 'pending' && opModal.serial_code && (
             <div className="mt-5 rounded-xl border border-[#ecdfa8] bg-[#fdf9ec] p-4">
               <p className="text-[10px] leading-[1.7] text-[#6d5a1c]">Transmettez le numéro de série <strong>{opModal.serial_code}</strong> à votre agent sur WhatsApp pour confirmer ce dépôt.</p>
-              <a className="mt-2.5 inline-flex items-center gap-2 text-[10px] font-bold text-[#0a2f5c] hover:underline focus-ring" href={waLink(opModal.serial_code, Number(opModal.amount), opModal.channel ?? 'mobile_money', account.profile.full_name)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> Envoyer à mon agent</a>
+              <a className="mt-2.5 inline-flex items-center gap-2 text-[10px] font-bold text-[#0a2f5c] hover:underline focus-ring" href={waLink(opModal.serial_code, Number(opModal.amount), opModal.channel ?? 'mobile_money', account.profile.full_name, providerLabel(account.providers, opModal.provider))} target="_blank" rel="noreferrer"><MessageCircle size={13} /> Envoyer à mon agent</a>
             </div>
           )}
         </div>}

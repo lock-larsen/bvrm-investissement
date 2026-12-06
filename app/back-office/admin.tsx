@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/button';
 
 type Request = {
   id: string; kind: string; amount: string | null; channel: string | null;
+  provider_name: string | null;
   serial_code: string | null; is_activation: boolean; status: string;
   created_at: string; credited_at: string | null; contact_email: string | null;
   first_name: string; last_name: string;
@@ -684,7 +685,7 @@ export default function Admin() {
                             {kindLabel(r)}
                           </span>
                         </td>
-                        <td className="px-4 py-4 text-xs text-slate-600">{channelLabel(r.channel)}</td>
+                        <td className="px-4 py-4 text-xs text-slate-600">{channelLabel(r.channel)}{r.provider_name ? <span className="block text-[10px] text-slate-400">{r.provider_name}</span> : null}</td>
                         <td className="px-4 py-4 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{r.amount ? `${fmt(Number(r.amount))} FCFA` : '—'}</td>
                         <td className="px-4 py-4">
                           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusPill[r.status] ?? 'bg-slate-100 text-slate-500'}`}>

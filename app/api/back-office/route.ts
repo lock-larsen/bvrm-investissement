@@ -18,12 +18,13 @@ export async function GET(request: Request) {
   if (!email) return reply({ error: 'Connexion admin requise.' }, 401);
   try {
     const [requests, kycCases] = await staffRun(db => [
-      db`select o.id, o.kind, o.amount, o.channel, o.serial_code,
+      db`select o.id, o.kind, o.amount, o.channel, p.name as provider_name, o.serial_code,
         o.is_activation, o.status, o.created_at, o.credited_at, o.contact_email,
         u.first_name, u.last_name, k.status as kyc_status
       from bvrm.operation_request o
       join bvrm.users u on u.user_id = o.user_id
       left join bvrm.kyc_case k on k.user_id = o.user_id
+      left join bvrm.payment_provider p on p.slug = o.provider
       where o.kind in ('deposit', 'withdrawal')
       order by (o.status = 'pending') desc, o.created_at desc
       limit 100`,
