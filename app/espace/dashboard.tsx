@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { stocks, bonds, fmt } from '../data';
+import { MarketCard, TradeDialog, type MarketTab, type TradeTarget } from '../market-tables';
 import { Button } from '../../components/ui/button';
 import { CountNumber } from '../../components/count-number';
 import { RefreshButton } from '../../components/refresh-button';
@@ -356,6 +357,8 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [lastDeposit, setLastDeposit] = useState<{ serial: string; amount: number; channel: string; providerName: string } | null>(null);
   const [opModal, setOpModal] = useState<Row | null>(null);
   const [orderModal, setOrderModal] = useState<Row | null>(null);
+  const [marketTab, setMarketTab] = useState<MarketTab>('Actions');
+  const [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null);
   const [docModal, setDocModal] = useState<Row | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const quote = titles.find(t => t.code === code)?.price ?? 0;
@@ -870,6 +873,16 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           </section>
           <section className={panel}>
             <div className="px-6 pb-2 pt-6">
+              <span className={eyebrow}>Marché</span>
+              <h3 className="text-[16px] font-bold text-[#0a2f5c]">Acheter ou vendre sur la BRVM</h3>
+              <p className={`mt-2 ${sub}`}>Les mêmes cotations que les pages publiques du site : choisissez une valeur, action ou obligation, et transmettez votre ordre.</p>
+            </div>
+            <div className="px-6 pb-6">
+              <MarketCard tab={marketTab} onTab={setMarketTab} onTrade={setTradeTarget} />
+            </div>
+          </section>
+          <section className={panel}>
+            <div className="px-6 pb-2 pt-6">
               <span className={eyebrow}>Négociation</span>
               <h3 className="text-[16px] font-bold text-[#0a2f5c]">Passer un ordre</h3>
             </div>
@@ -1327,6 +1340,13 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           </dl>
         </div>}
       </Modal>
+      <TradeDialog
+        key={tradeTarget?.code ?? 'none'}
+        open={!!tradeTarget}
+        instrument={tradeTarget}
+        onOpenChange={o => { if (!o) setTradeTarget(null); }}
+        onSuccess={m => { setMessage(m); load().catch(() => setMessage('Espace temporairement indisponible.')); }}
+      />
       {logoutDialog}
     </div>
   );
