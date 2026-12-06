@@ -369,7 +369,7 @@ export default function Site({
     const route = {
       "Ouverture de compte": "/inscription",
       Connexion: "/connexion",
-      "Mon espace": "/connexion",
+      "Mon espace": "/espace",
     }[p];
     if (route) {
       window.location.assign(route);
