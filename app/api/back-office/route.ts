@@ -190,11 +190,14 @@ export async function POST(request: Request) {
       if (error) {
         console.error('[back-office] Création Neon Auth impossible.', error);
         const detail = `${(error as { message?: string }).message ?? ''}`;
-        if ((error as { status?: number }).status === 403)
+        const status = (error as { status?: number }).status ?? 0;
+        if (status === 403)
           return reply({ error: 'Votre compte doit porter le rôle « admin » Neon Auth pour créer des administrateurs.' }, 403);
         if (/already exists/i.test(detail))
           return reply({ error: 'Un compte Neon Auth existe déjà avec cet e-mail.' }, 409);
-        return reply({ error: 'Création du compte Neon Auth impossible.' }, 502);
+        if (detail)
+          return reply({ error: `Création du compte Neon Auth refusée (${status || 'réseau'}) : ${detail}` }, 502);
+        return reply({ error: 'Création du compte Neon Auth impossible (erreur réseau vers Neon Auth).' }, 502);
       }
       try {
         await staffRun(db => [db`insert into bvrm.staff (email, full_name, phone)
