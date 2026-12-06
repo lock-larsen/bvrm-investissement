@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { accountState, registerNewUser, sessionAccount } from '../../../../lib/db';
+import { AuthUnavailableError } from '../../../../lib/auth';
 import { readBody, sameOrigin } from '../../../../lib/body';
 import { accountIdentity, identityTypes, maxDocumentSize } from '../../../../lib/onboarding';
 
@@ -17,7 +18,13 @@ function mime(bytes: Buffer) {
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({}, 403);
-  const account = await sessionAccount();
+  let account: Awaited<ReturnType<typeof sessionAccount>>;
+  try {
+    account = await sessionAccount();
+  } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    return reply({ error: 'Vérification de session temporairement indisponible. Réessayez dans quelques instants.' }, 503);
+  }
   if (!account) {
     console.error(`[documents] session absente au depot (cookie ${request.headers.has('cookie') ? 'present' : 'absent'})`);
     return reply({ error: 'Session de verification inaccessible. Reconnectez-vous.' }, 401);

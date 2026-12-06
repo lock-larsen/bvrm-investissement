@@ -1,5 +1,5 @@
 import { readBody, sameOrigin } from '../../../lib/body';
-import { auth, verifiedUser } from '../../../lib/auth';
+import { auth, sessionUser, AuthUnavailableError, type SessionUser } from '../../../lib/auth';
 import { staffRun, runAsStaff, runAsStaffEmail } from '../../../lib/staff';
 import { sendDepositCreditedEmail } from '../../../lib/email';
 import { isStrongPassword } from '../../../lib/onboarding';
@@ -19,9 +19,7 @@ const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
 
 type StaffAccount = { email: string; full_name: string; phone: string | null };
 
-async function staffAccount(): Promise<StaffAccount | null> {
-  const user = await verifiedUser();
-  if (!user) return null;
+async function staffAccount(user: SessionUser): Promise<StaffAccount | null> {
   const email = user.email.trim().toLowerCase();
   const [[account]] = await staffRun(db =>
     [db`select email, full_name, phone from bvrm.staff where email = ${email}`]);
@@ -31,9 +29,9 @@ async function staffAccount(): Promise<StaffAccount | null> {
 export async function GET(request: Request) {
   let me: StaffAccount;
   try {
-    const user = await verifiedUser();
+    const user = await sessionUser();
     if (!user) return reply({ error: 'Connexion admin requise.' }, 401);
-    me = await staffAccount();
+    me = await staffAccount(user);
     if (!me) return reply({ error: 'Ce compte n\u2019est pas administrateur du back-office.' }, 403);
   } catch (error) {
     console.error('[back-office] Vérification de session impossible.', error);
@@ -147,7 +145,9 @@ export async function POST(request: Request) {
 
   try {
     if (body.action === 'update-profile') {
-      const me = await staffAccount();
+      const user = await sessionUser();
+      if (!user) return reply({ error: 'Connexion admin requise.' }, 401);
+      const me = await staffAccount(user);
       if (!me) return reply({ error: 'Connexion admin requise.' }, 401);
       const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
       const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
@@ -168,7 +168,9 @@ export async function POST(request: Request) {
     }
 
     if (body.action === 'create-admin') {
-      const me = await staffAccount();
+      const user = await sessionUser();
+      if (!user) return reply({ error: 'Connexion admin requise.' }, 401);
+      const me = await staffAccount(user);
       if (!me) return reply({ error: 'Connexion admin requise.' }, 401);
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
       const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
@@ -210,7 +212,9 @@ export async function POST(request: Request) {
       return reply({ ok: true });
     }
 
-    const me = await staffAccount();
+    const user = await sessionUser();
+    if (!user) return reply({ error: 'Connexion admin requise.' }, 401);
+    const me = await staffAccount(user);
     if (!me) return reply({ error: 'Connexion admin requise.' }, 401);
 
     if (body.action === 'credit') {
@@ -273,6 +277,7 @@ export async function POST(request: Request) {
 
     return reply({}, 400);
   } catch (error) {
+    if (error instanceof AuthUnavailableError) return reply({ error: 'Back-office temporairement indisponible.' }, 503);
     console.error('[back-office] Action impossible.', error);
     const code = (error as { code?: string }).code;
     if (code === 'P0002' || code === '42501') return reply({ error: message(error) || 'Action refusée.' }, 409);

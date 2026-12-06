@@ -1,4 +1,5 @@
 import { investor, DatabaseUnavailableError } from '../../../lib/db';
+import { AuthUnavailableError } from '../../../lib/auth';
 import { readBody, sameOrigin } from '../../../lib/body';
 import { countries } from '../../../lib/onboarding';
 
@@ -42,7 +43,13 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({}, 403);
-  const account = await investor();
+  let account: Awaited<ReturnType<typeof investor>>;
+  try {
+    account = await investor();
+  } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    return reply({ error: 'Espace temporairement indisponible. Réessayez dans quelques instants.' }, 503);
+  }
   if (!account) return reply({ error: 'Connexion requise.' }, 401);
   if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({}, 415);
   const bytes = await readBody(request, 8192);

@@ -1,4 +1,5 @@
 import { investor, DatabaseUnavailableError } from '../../../../lib/db';
+import { AuthUnavailableError } from '../../../../lib/auth';
 import { statementCsv, statementXlsx, statementPdf, type StatementData, type StatementFormat } from '../../../../lib/statement';
 
 const formats: Record<StatementFormat, { type: string; extension: string }> = {
@@ -8,7 +9,13 @@ const formats: Record<StatementFormat, { type: string; extension: string }> = {
 };
 
 export async function GET(request: Request) {
-  const account = await investor();
+  let account: Awaited<ReturnType<typeof investor>>;
+  try {
+    account = await investor();
+  } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    return new Response(null, { status: 503 });
+  }
   if (!account) return new Response(null, { status: 401 });
   const formatParam = new URL(request.url).searchParams.get('format') ?? 'csv';
   if (formatParam !== 'csv' && formatParam !== 'xlsx' && formatParam !== 'pdf')
