@@ -13,11 +13,73 @@ const uuid = (value: unknown) =>
   typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : '');
 
+const orderColumns = `
+  t.id, t.user_id, t.side, t.order_type, t.quantity, t.unit_price, t.gross, t.fee,
+  t.status, t.created_at, t.closed_at, i.code, i.name, i.kind,
+  bt.coupon_rate, bt.maturity_date,
+  u.first_name, u.last_name`;
+const orderFrom = `
+  from bvrm.trade_order t
+  join bvrm.instrument i on i.id = t.instrument_id
+  join bvrm.users u on u.user_id = t.user_id
+  left join bvrm.bond_terms bt on bt.instrument_id = i.id`;
+
 export async function GET(request: Request) {
   const email = staffEmailFromRequest(request);
   if (!email) return reply({ error: 'Connexion admin requise.' }, 401);
+  const investorId = new URL(request.url).searchParams.get('investor');
+  if (investorId) {
+    if (!uuid(investorId)) return reply({}, 400);
+    try {
+      const [[profile], operations, holdings, orders] = await staffRun(db => [
+        db`select u.user_id, u.first_name, u.last_name, u.full_name, u.phone, u.country_code,
+            u.created_at, u.activated_at, k.status as kyc_status, k.submitted_at, k.decided_at,
+            c.available, c.reserved, c.opened_at,
+            (select o.contact_email from bvrm.operation_request o
+              where o.user_id = u.user_id and o.contact_email is not null
+              order by o.created_at desc limit 1) as contact_email,
+            (select coalesce(sum(h.available * q.price + h.reserved * q.price), 0)::numeric
+              from bvrm.holding h
+              join lateral (select price from bvrm.quote qq
+                            where qq.instrument_id = h.instrument_id
+                            order by qq.quoted_at desc limit 1) q on true
+              where h.user_id = u.user_id) as portfolio_value
+          from bvrm.users u
+          left join bvrm.kyc_case k on k.user_id = u.user_id
+          left join bvrm.cash_account c on c.user_id = u.user_id
+          where u.user_id = ${investorId}`,
+        db`select o.id, o.kind, o.amount, o.channel, p.name as provider_name, o.serial_code,
+            o.is_activation, o.status, o.created_at, o.credited_at, o.contact_email
+          from bvrm.operation_request o
+          left join bvrm.payment_provider p on p.slug = o.provider
+          where o.user_id = ${investorId} and o.kind in ('deposit', 'withdrawal')
+          order by o.created_at desc limit 100`,
+        db`select h.instrument_id, i.code, i.name, i.kind, h.available, h.reserved,
+            bt.coupon_rate, bt.maturity_date,
+            q.price as last_price,
+            round((h.available + h.reserved) * coalesce(q.price, 0), 2)::numeric as valuation
+          from bvrm.holding h
+          join bvrm.instrument i on i.id = h.instrument_id
+          left join bvrm.bond_terms bt on bt.instrument_id = i.id
+          left join lateral (select price from bvrm.quote qq
+                             where qq.instrument_id = h.instrument_id
+                             order by qq.quoted_at desc limit 1) q on true
+          where h.user_id = ${investorId} and h.available + h.reserved > 0
+          order by i.kind, i.code`,
+        db`select ${orderColumns} ${orderFrom}
+          where t.user_id = ${investorId}
+          order by t.created_at desc limit 200`,
+      ]);
+      if (!profile) return reply({ error: 'Investisseur introuvable.' }, 404);
+      return reply({ profile, operations, holdings, orders });
+    } catch (error) {
+      console.error('[back-office] Lecture de l\'investisseur impossible.', error);
+      if (error instanceof DatabaseUnavailableError) return reply({ error: 'Base de données temporairement indisponible.' }, 503);
+      return reply({ error: 'Back-office temporairement indisponible.' }, 503);
+    }
+  }
   try {
-    const [requests, kycCases] = await staffRun(db => [
+    const [requests, kycCases, orders, investors] = await staffRun(db => [
       db`select o.id, o.kind, o.amount, o.channel, p.name as provider_name, o.serial_code,
         o.is_activation, o.status, o.created_at, o.credited_at, o.contact_email,
         u.first_name, u.last_name, k.status as kyc_status
@@ -38,8 +100,29 @@ export async function GET(request: Request) {
       where k.status <> 'draft'
       order by (k.status = 'submitted') desc, k.submitted_at desc nulls last
       limit 100`,
+      db`select ${orderColumns} ${orderFrom}
+        order by (t.status = 'pending') desc, t.created_at desc
+        limit 200`,
+      db`select u.user_id, u.first_name, u.last_name, u.phone, u.country_code,
+          u.created_at, u.activated_at, k.status as kyc_status,
+          (select o.contact_email from bvrm.operation_request o
+            where o.user_id = u.user_id and o.contact_email is not null
+            order by o.created_at desc limit 1) as contact_email,
+          coalesce(c.available, 0) as cash_available, coalesce(c.reserved, 0) as cash_reserved,
+          (select count(*)::int from bvrm.trade_order t where t.user_id = u.user_id) as order_count,
+          (select coalesce(sum(h.available * q.price + h.reserved * q.price), 0)::numeric
+            from bvrm.holding h
+            join lateral (select price from bvrm.quote qq
+                          where qq.instrument_id = h.instrument_id
+                          order by qq.quoted_at desc limit 1) q on true
+            where h.user_id = u.user_id) as portfolio_value
+        from bvrm.users u
+        left join bvrm.kyc_case k on k.user_id = u.user_id
+        left join bvrm.cash_account c on c.user_id = u.user_id
+        order by u.created_at desc
+        limit 200`,
     ]);
-    return reply({ email, requests, kycCases });
+    return reply({ email, requests, kycCases, orders, investors });
   } catch (error) {
     console.error('[back-office] Lecture des demandes impossible.', error);
     if (error instanceof DatabaseUnavailableError) return reply({ error: 'Base de données temporairement indisponible.' }, 503);
@@ -96,6 +179,19 @@ export async function POST(request: Request) {
       return reply({ ok: true });
     }
 
+    if (body.action === 'execute-order' || body.action === 'cancel-order') {
+      if (!uuid(body.id)) return reply({}, 400);
+      const [[order]] = await staffRun(db =>
+        [db`select user_id, status from bvrm.trade_order where id = ${body.id}`]);
+      if (!order) return reply({ error: 'Ordre introuvable.' }, 404);
+      if (order.status !== 'pending') return reply({ error: 'Ordre déjà clôturé.' }, 409);
+      await runAsStaff(order.user_id, db =>
+        [db`select ${body.action === 'execute-order'
+          ? `bvrm.execute_order(${body.id}::uuid)`
+          : `bvrm.cancel_order(${body.id}::uuid)`} as done`]);
+      return reply({ ok: true });
+    }
+
     if (body.action === 'kyc') {
       if (!uuid(body.id) || !['approved', 'rejected'].includes(body.decision)) return reply({}, 400);
       const [[demand]] = await staffRun(db =>
@@ -124,6 +220,9 @@ export async function POST(request: Request) {
     console.error('[back-office] Action impossible.', error);
     const code = (error as { code?: string }).code;
     if (code === 'P0002' || code === '42501') return reply({ error: message(error) || 'Action refusée.' }, 409);
+    if (code === '23514') return reply({ error: /titres|solde/.test(message(error))
+      ? message(error) : 'Action refusée : l\'ordre ne peut pas être traité.' }, 409);
+    if (code === '22023' && /titres|solde|cours/.test(message(error))) return reply({ error: message(error) }, 409);
     return reply({ error: 'Service temporairement indisponible.' }, 503);
   }
 }

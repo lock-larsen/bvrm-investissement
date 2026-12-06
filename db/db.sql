@@ -729,7 +729,7 @@ REVOKE CREATE ON SCHEMA bvrm FROM bvrm_core;
 
 GRANT EXECUTE ON FUNCTION bvrm.current_user_id() TO bvrm_runtime, bvrm_core, bvrm_backoffice;
 GRANT EXECUTE ON FUNCTION bvrm.place_order(uuid, integer, text, text, integer, numeric) TO bvrm_runtime;
-GRANT EXECUTE ON FUNCTION bvrm.cancel_order(uuid)         TO bvrm_runtime;
+GRANT EXECUTE ON FUNCTION bvrm.cancel_order(uuid)         TO bvrm_runtime, bvrm_backoffice;
 GRANT EXECUTE ON FUNCTION bvrm.execute_order(uuid)        TO bvrm_backoffice;
 GRANT EXECUTE ON FUNCTION bvrm.open_cash_account(numeric) TO bvrm_backoffice;
 GRANT EXECUTE ON FUNCTION bvrm.request_deposit(numeric, text, text)       TO bvrm_runtime;
@@ -762,7 +762,8 @@ GRANT INSERT (user_id, message)                        ON bvrm.support_request T
 
 -- bvrm_backoffice
 GRANT SELECT ON bvrm.users, bvrm.kyc_case, bvrm.document, bvrm.operation_request,
-                bvrm.support_request, bvrm.trade_order, bvrm.staff TO bvrm_backoffice;
+                bvrm.support_request, bvrm.trade_order, bvrm.staff,
+                bvrm.cash_account, bvrm.cash_ledger_entry, bvrm.holding TO bvrm_backoffice;
 GRANT UPDATE (status) ON bvrm.kyc_case, bvrm.document, bvrm.operation_request,
                          bvrm.support_request TO bvrm_backoffice;
 
@@ -862,7 +863,13 @@ CREATE POLICY holding_update_core ON bvrm.holding FOR UPDATE TO bvrm_core
 CREATE POLICY order_select_own ON bvrm.trade_order FOR SELECT TO bvrm_runtime, bvrm_core
   USING (user_id = (SELECT bvrm.current_user_id()));
 CREATE POLICY order_select_staff ON bvrm.trade_order FOR SELECT TO bvrm_backoffice
-  USING (status = 'pending');
+  USING (true);
+CREATE POLICY cash_account_select_staff ON bvrm.cash_account FOR SELECT TO bvrm_backoffice
+  USING (true);
+CREATE POLICY ledger_select_staff ON bvrm.cash_ledger_entry FOR SELECT TO bvrm_backoffice
+  USING (true);
+CREATE POLICY holding_select_staff ON bvrm.holding FOR SELECT TO bvrm_backoffice
+  USING (true);
 CREATE POLICY order_insert_core ON bvrm.trade_order FOR INSERT TO bvrm_core
   WITH CHECK (user_id = (SELECT bvrm.current_user_id()) AND status = 'pending');
 CREATE POLICY order_update_core ON bvrm.trade_order FOR UPDATE TO bvrm_core
