@@ -913,14 +913,14 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           <SectionHead eyebrowText="Caisse" title="Dépôt et retrait">
             Les demandes sont enregistrées puis traitées après vérification. Aucun transfert n’est exécuté automatiquement.
           </SectionHead>
-          <div className="grid gap-5 xl:grid-cols-[1fr_1.35fr]">
+          <div className="flex flex-col gap-5">
             <section className={panel}>
               <div className="px-6 pb-2 pt-6">
                 <span className={eyebrow}>Nouvelle demande</span>
                 <h3 className="text-[16px] font-bold text-[#0a2f5c]">Déposer ou retirer des fonds</h3>
                 <p className={`mt-1.5 ${sub}`}>{!account.activated ? 'Compte non activé : déposez au moins 100 000 FCFA puis envoyez le numéro de série à votre agent sur WhatsApp.' : 'Les recharges de votre compte commencent à 10 000 FCFA.'}</p>
               </div>
-              <form className="flex flex-col gap-4 p-6 pt-3" onSubmit={e => {
+              <form className="flex max-w-2xl flex-col gap-4 p-6 pt-3" onSubmit={e => {
                 e.preventDefault();
                 const amt = Number(amount);
                 run(async () => {
@@ -958,11 +958,9 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               </form>
               {lastDeposit && (
                 <div className="mx-6 mb-6 rounded-xl border border-[#ecdfa8] bg-[#fdf9ec] p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <small className="text-[9px] font-bold uppercase tracking-[1.2px] text-[#8a6d1a]">Numéro de série</small>
-                    <button className="flex cursor-pointer items-center gap-1.5 text-[10px] font-bold text-[#8a6d1a] hover:underline focus-ring" onClick={() => copySerial(lastDeposit.serial)}>{copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copié' : 'Copier'}</button>
-                  </div>
+                  <small className="text-[9px] font-bold uppercase tracking-[1.2px] text-[#8a6d1a]">Numéro de série</small>
                   <code className="mt-1 block text-[15px] font-bold tracking-[1px] text-[#0a2f5c]">{lastDeposit.serial}</code>
+                  <button className="mt-2 flex cursor-pointer items-center gap-1.5 text-[10px] font-bold text-[#8a6d1a] hover:underline focus-ring" onClick={() => copySerial(lastDeposit.serial)}>{copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copié' : 'Copier'}</button>
                   <p className="mt-2 text-[10px] leading-[1.7] text-[#6d5a1c]">{fmt(lastDeposit.amount)} FCFA · {channelLabel(lastDeposit.channel)} · En attente de confirmation de l’agent : envoyez ce numéro à votre agent par WhatsApp.</p>
                   <a className="mt-3 inline-flex items-center gap-2 text-[10px] font-bold text-[#0a2f5c] hover:underline focus-ring" href={waLink(lastDeposit.serial, lastDeposit.amount, lastDeposit.channel, account.profile.full_name)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> Envoyer à mon agent sur WhatsApp</a>
                 </div>
@@ -1003,13 +1001,13 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           <SectionHead eyebrowText="Conformité" title="Mes documents">
             Dossier : {status[kycStatus]} · Utilisez uniquement des pièces fictives pour les essais.
           </SectionHead>
-          <div className="grid gap-5 xl:grid-cols-[1fr_1.35fr]">
+          <div className="flex flex-col gap-5">
             <section className={panel}>
               <div className="px-6 pb-2 pt-6">
                 <span className={eyebrow}>Nouveau dépôt</span>
                 <h3 className="text-[16px] font-bold text-[#0a2f5c]">Déposer une pièce</h3>
               </div>
-              <form className="flex flex-col gap-4 p-6 pt-3" onSubmit={form(v => run(async () => {
+              <form className="flex max-w-2xl flex-col gap-4 p-6 pt-3" onSubmit={form(v => run(async () => {
                 const r = await fetch('/api/investisseur/documents', { method: 'POST', body: v });
                 if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Dépôt indisponible.');
               }, 'Pièce enregistrée.'))}>
@@ -1105,13 +1103,13 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           <SectionHead eyebrowText="Support" title="Assistance">
             Une équipe à votre écoute, une réponse sous 24 heures ouvrées.
           </SectionHead>
-          <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+          <div className="flex flex-col gap-5">
             <section className={panel}>
               <div className="px-6 pb-2 pt-6">
                 <span className={eyebrow}>Votre demande</span>
                 <h3 className="text-[16px] font-bold text-[#0a2f5c]">Écrire à l’assistance</h3>
               </div>
-              <form className="flex flex-col gap-4 p-6 pt-3" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; const v = new FormData(f); run(async () => { await send({ action: 'support', message: v.get('message') }); f.reset(); }, 'Demande enregistrée dans votre espace.'); }}>
+              <form className="flex max-w-2xl flex-col gap-4 p-6 pt-3" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; const v = new FormData(f); run(async () => { await send({ action: 'support', message: v.get('message') }); f.reset(); }, 'Demande enregistrée dans votre espace.'); }}>
                 <label className={label}>Votre question<textarea className={`${field} min-h-[140px] resize-y`} name="message" minLength={10} maxLength={3000} required placeholder="Décrivez votre demande le plus précisément possible…" /></label>
                 <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
               </form>
@@ -1140,13 +1138,13 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           <SectionHead eyebrowText="Compte" title="Profil et sécurité">
             {account.email} · Adresse vérifiée
           </SectionHead>
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="flex flex-col gap-5">
             <section className={panel}>
               <div className="px-6 pb-2 pt-6">
                 <span className={eyebrow}>Informations</span>
                 <h3 className="text-[16px] font-bold text-[#0a2f5c]">Mon profil</h3>
               </div>
-              <form className="flex flex-col gap-4 p-6 pt-3" onSubmit={form(v => run(() => send({ action: 'profile', firstName: v.get('firstName'), lastName: v.get('lastName'), phone: v.get('phone'), country: v.get('country') }), 'Profil mis à jour.'))}>
+              <form className="flex max-w-2xl flex-col gap-4 p-6 pt-3" onSubmit={form(v => run(() => send({ action: 'profile', firstName: v.get('firstName'), lastName: v.get('lastName'), phone: v.get('phone'), country: v.get('country') }), 'Profil mis à jour.'))}>
                 <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
                   <label className={label}>Prénoms<input className={field} name="firstName" defaultValue={account.profile.first_name} required minLength={1} maxLength={80} /></label>
                   <label className={label}>Nom<input className={field} name="lastName" defaultValue={account.profile.last_name} required minLength={1} maxLength={80} /></label>
@@ -1161,7 +1159,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                 <span className={eyebrow}>Sécurité</span>
                 <h3 className="text-[16px] font-bold text-[#0a2f5c]">Modifier le mot de passe</h3>
               </div>
-              <form className="flex flex-col gap-4 p-6 pt-3" onSubmit={e => {
+              <form className="flex max-w-2xl flex-col gap-4 p-6 pt-3" onSubmit={e => {
                 e.preventDefault();
                 const f = e.currentTarget, v = new FormData(f);
                 run(async () => {
