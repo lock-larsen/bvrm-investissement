@@ -35,6 +35,7 @@ import {
 import { stocks, bonds, fmt } from '../data';
 import { Button } from '../../components/ui/button';
 import { CountNumber } from '../../components/count-number';
+import { RefreshButton } from '../../components/refresh-button';
 import { authRequest } from '../account-client';
 import { countries, isStrongPassword } from '../../lib/onboarding';
 
@@ -338,6 +339,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [time, setTime] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [side, setSide] = useState('buy');
   const [orderType, setOrderType] = useState('market');
   const [code, setCode] = useState(titles.some(t => t.code === instrument) ? instrument : titles[0].code);
@@ -375,6 +377,13 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     const a = setInterval(clock, 1000);
     return () => clearInterval(a);
   }, []);
+  async function refresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try { await load(); }
+    catch { setMessage('Espace temporairement indisponible.'); }
+    finally { setRefreshing(false); }
+  }
   useEffect(() => {
     if (!message) return;
     const a = setTimeout(() => setMessage(''), 6000);
@@ -596,6 +605,8 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+          <RefreshButton refreshing={refreshing} onClick={refresh} label="Actualiser les données de cette page" />
+          <span className="hidden h-6 w-px bg-[#e6ebf1] sm:block" />
           <span className="hidden items-center gap-2 text-[11px] font-semibold text-[#5c6b7d] md:flex">
             <Clock size={14} className="text-[#a4862a]" />
             <span className={num}>{time || '--:--:--'}</span>
