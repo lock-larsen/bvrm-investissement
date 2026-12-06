@@ -237,24 +237,24 @@ export default function Admin() {
 
   return (
     <>
-      <div className="ticker back-office-ticker">
-        <div className="clock">
-          <span className="pulse-dot" />
-          {time || '--:--:--'} <small>ABIDJAN</small>
+      <div className="sticky top-0 z-40 flex h-[43px] items-center overflow-hidden border-b border-[#ffffff15] bg-[#08284d] text-[10px] text-white max-[760px]:h-9">
+        <div className="z-[2] flex items-center gap-2 whitespace-nowrap border-r border-[#ffffff20] bg-[#08284d] px-[22px] [font-variant-numeric:tabular-nums] max-[760px]:gap-[5px] max-[760px]:px-3 max-[760px]:text-[9px]">
+          <span className="inline-block size-[5px] rounded-full bg-[#2dd17b] shadow-[0_0_7px_#2dd17b50]" />
+          {time || '--:--:--'} <small className="text-[8px] text-[#8299b1] max-[760px]:hidden">ABIDJAN</small>
         </div>
-        <div className="ticker-window">
-          <div className="ticker-track">
+        <div className="flex h-full flex-1 items-center overflow-hidden">
+          <div className="flex w-max animate-marquee">
             {[0, 1].map(copy => (
-              <div className="ticker-group" key={copy}>
+              <div className="flex shrink-0 items-center gap-[35px] pr-[35px] max-[760px]:gap-6" key={copy}>
                 {indices.map(s => (
-                  <span key={s.code}>
-                    <b>{s.name}</b> {fmt(s.price)} <em>{variation(s.change)}</em>
+                  <span key={s.code} className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]">
+                    <b className="text-[10px] max-[760px]:text-[9px]">{s.name}</b> {fmt(s.price)} <em className="not-italic text-[#53db94]">{variation(s.change)}</em>
                   </span>
                 ))}
                 {stocks.map(s => (
-                  <span key={s.code}>
-                    <b>{s.code}</b> {fmt(s.price)}{' '}
-                    <em className={s.change < 0 ? 'down' : s.change === 0 ? 'flat' : ''}>{variation(s.change)}</em>
+                  <span key={s.code} className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]">
+                    <b className="text-[10px] max-[760px]:text-[9px]">{s.code}</b> {fmt(s.price)}{' '}
+                    <em className={`not-italic ${s.change < 0 ? 'text-[#ff6e79]' : s.change === 0 ? '' : 'text-[#53db94]'}`}>{variation(s.change)}</em>
                   </span>
                 ))}
               </div>
@@ -263,8 +263,8 @@ export default function Admin() {
         </div>
       </div>
 
-      <header className="back-office-header">
-        <div className="nav-inner">
+      <header className="fixed inset-x-0 top-[43px] z-50 h-[88px] border-b border-[#edf0f4] bg-white max-[760px]:top-9 max-[760px]:h-[70px]">
+        <div className="mx-auto flex h-full max-w-[1240px] items-center gap-9 px-[28px] max-[1250px]:gap-6 max-[1000px]:gap-5 max-[760px]:gap-2.5 max-[760px]:px-5">
           <button
             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#0a2f5c] transition hover:bg-[#f1f5f9]"
             aria-label={sidebarOpen ? 'Masquer la barre latérale' : 'Afficher la barre latérale'}
@@ -272,9 +272,9 @@ export default function Admin() {
             onClick={() => setSidebarOpen(v => !v)}>
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
-          <div className="brand" suppressHydrationWarning>
-            <img className="brand-logo" src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={64} height={64} />
-            <span>BVRM<small>INVESTISSEMENT</small></span>
+          <div className="flex items-center gap-2.5 text-left text-[29px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] max-[1000px]:text-2xl max-[760px]:gap-2 max-[760px]:text-[20px]" suppressHydrationWarning>
+            <img className="block size-16 shrink-0 rounded-full object-contain max-[760px]:size-12" src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={64} height={64} />
+            <span>BVRM<small className="mt-[7px] block text-[8px] tracking-[2.3px]">INVESTISSEMENT</small></span>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <div className="relative">
@@ -353,7 +353,7 @@ export default function Admin() {
                 </>
               )}
             </div>
-            <Button className="nav-cta" disabled={busy} onClick={() => post({ action: 'logout' })} suppressHydrationWarning>
+            <Button className="gap-3.5 px-[17px] py-3" disabled={busy} onClick={() => post({ action: 'logout' })} suppressHydrationWarning>
               Se déconnecter <LogOut size={15} />
             </Button>
           </div>
@@ -450,7 +450,7 @@ export default function Admin() {
               </section>
               <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 max-[900px]:grid-cols-2">
                 {stats.map(({ label, value, desc, icon: Icon }, i) => (
-                  <div key={label} className="bo-fade-up flex flex-col gap-[7px] rounded-xl border border-[#e5eaf0] bg-white p-[18px] shadow-[0_4px_25px_#0a2f5c03]" style={{ animationDelay: `${i * 60}ms` }}>
+                  <div key={label} className="animate-bo-fade-up flex flex-col gap-[7px] rounded-xl border border-[#e5eaf0] bg-white p-[18px] shadow-[0_4px_25px_#0a2f5c03]" style={{ animationDelay: `${i * 60}ms` }}>
                     <div className="flex items-center justify-between gap-2">
                       <small className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#77818f]">{label}</small>
                       <Icon size={16} className="shrink-0 text-[#c9a227]" />
@@ -471,9 +471,9 @@ export default function Admin() {
                         {days.map((d, i) => (
                           <div key={d.key} className="flex h-full flex-1 items-end justify-center gap-1"
                             title={`${d.label} : dépôts ${fmt(d.deposit)} FCFA · retraits ${fmt(d.withdrawal)} FCFA`}>
-                            <div className="bo-rise w-2.5 rounded-t-md bg-[#0a2f5c] sm:w-3.5"
+                            <div className="animate-bo-rise origin-bottom w-2.5 rounded-t-md bg-[#0a2f5c] sm:w-3.5"
                               style={{ height: `${d.deposit > 0 ? Math.max((d.deposit / maxDay) * 100, 3) : 0}%`, animationDelay: `${i * 70}ms` }} />
-                            <div className="bo-rise w-2.5 rounded-t-md bg-[#c9a227] sm:w-3.5"
+                            <div className="animate-bo-rise origin-bottom w-2.5 rounded-t-md bg-[#c9a227] sm:w-3.5"
                               style={{ height: `${d.withdrawal > 0 ? Math.max((d.withdrawal / maxDay) * 100, 3) : 0}%`, animationDelay: `${i * 70 + 90}ms` }} />
                           </div>
                         ))}
@@ -502,10 +502,10 @@ export default function Admin() {
                     return <div className="mt-4 flex items-center gap-5">
                       <svg viewBox="0 0 100 100" className="h-[130px] w-[130px] shrink-0 -rotate-90" role="img" aria-label={`Répartition par canal : ${mobileMoneyCount} Mobile Money, ${bankCount} virement bancaire`}>
                         <circle cx="50" cy="50" r="40" fill="none" stroke="#f1f5f9" strokeWidth="14" />
-                        <circle className="bo-ring" cx="50" cy="50" r="40" fill="none" stroke="#0a2f5c" strokeWidth="14"
+                        <circle className="animate-bo-ring" cx="50" cy="50" r="40" fill="none" stroke="#0a2f5c" strokeWidth="14"
                           strokeDasharray={`${mmShare * donutC} ${donutC}`} strokeDashoffset="0"
                           style={{ '--bo-from': `${donutC}px` } as CSSProperties} />
-                        <circle className="bo-ring" cx="50" cy="50" r="40" fill="none" stroke="#c9a227" strokeWidth="14"
+                        <circle className="animate-bo-ring" cx="50" cy="50" r="40" fill="none" stroke="#c9a227" strokeWidth="14"
                           strokeDasharray={`${(1 - mmShare) * donutC} ${donutC}`} strokeDashoffset={`${-mmShare * donutC}`}
                           style={{ '--bo-from': `${donutC}px`, animationDelay: '250ms' } as CSSProperties} />
                       </svg>
@@ -542,7 +542,7 @@ export default function Admin() {
                           <span className="font-bold text-slate-500 tabular-nums">{s.count} · {Math.round((s.count / requests.length) * 100)} %</span>
                         </div>
                         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#f1f5f9]">
-                          <div className={`bo-grow h-full rounded-full ${statusBarColor[s.key]}`}
+                          <div className={`animate-bo-grow h-full rounded-full ${statusBarColor[s.key]}`}
                             style={{ width: `${Math.max((s.count / requests.length) * 100, s.count > 0 ? 2 : 0)}%`, animationDelay: `${i * 90}ms` }} />
                         </div>
                       </li>
@@ -663,7 +663,7 @@ export default function Admin() {
                   <tbody>
                     {visible.map(r => (
                       <tr key={r.id} id={`op-${r.id}`}
-                        className={`border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40 ${highlightId === r.id ? 'bo-flash shadow-[inset_3px_0_0_#c9a227]' : ''}`}>
+                        className={`border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40 ${highlightId === r.id ? 'animate-bo-flash shadow-[inset_3px_0_0_#c9a227]' : ''}`}>
                         <td className="px-4 py-4">
                           <code className="rounded-md border border-[#e5eaf0] bg-white px-2 py-1 text-[11px] font-bold tracking-wider text-[#0a2f5c] shadow-sm">{r.serial_code ?? '—'}</code>
                         </td>
