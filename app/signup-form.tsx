@@ -13,6 +13,16 @@ import {
 } from "../lib/onboarding";
 import { authRequest } from "./account-client";
 
+const eyebrowClass = 'mb-3 block text-[8px] font-[750] tracking-[1.6px] text-[#a4862a]';
+const h1Class = 'text-[46px] leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[37px]';
+const h2Class = 'text-[25px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c]';
+const badgeClass = 'mb-[22px] mt-3 block text-[8px] tracking-[1px] text-[#ab913d]';
+const labelClass = 'my-[15px] block text-[11px] text-[#52677f]';
+const fieldClass = 'mt-[7px] block w-full rounded-md border border-[#e0e7ee] bg-white px-[13px] py-3 text-xs text-[#374151] focus-ring';
+const errorClass = 'mt-[5px] block text-[#dc2626]';
+const linkClass = 'mt-[23px] flex cursor-pointer items-center gap-[9px] text-[10px] font-bold text-[#0a2f5c] focus-ring disabled:cursor-not-allowed disabled:opacity-40';
+const toggleClass = 'absolute right-1.5 top-1/2 grid -translate-y-1/2 cursor-pointer place-items-center rounded-[5px] p-2 text-[#687789] hover:bg-[#edf2f7] hover:text-[#0a2f5c] focus-ring';
+
 type Identity = {
   firstName: string;
   lastName: string;
@@ -120,29 +130,29 @@ export default function SignupForm() {
   }
 
   return (
-    <div className="form-layout">
+    <div className="mt-[55px] grid grid-cols-2 gap-[95px] max-[1000px]:gap-10 max-[760px]:mt-5 max-[760px]:grid-cols-1 max-[760px]:gap-[25px]">
       <div>
-        <span className="eyebrow">BIENVENUE CHEZ BVRM INVESTISSEMENT</span>
-        <h1>
+        <span className={eyebrowClass}>BIENVENUE CHEZ BVRM INVESTISSEMENT</span>
+        <h1 className={h1Class}>
           Votre premier pas
           <br />
           vers les marchés.
         </h1>
-        <p>Un compte titres, une région d’opportunités.</p>
-        <div className="onboarding-points">
-          <p>
-            <ShieldCheck /> Une pièce d’identité à déposer dès votre première connexion.
+        <p className="text-[#77818f]">Un compte titres, une région d’opportunités.</p>
+        <div className="my-[35px] max-[760px]:my-[25px]">
+          <p className="my-[19px] flex items-center gap-3 text-[13px] text-[#53677e] max-[760px]:text-[11px]">
+            <ShieldCheck className="w-5 shrink-0 text-[#c9a227]" /> Une pièce d’identité à déposer dès votre première connexion.
           </p>
         </div>
         <MobilePaymentLogos />
       </div>
-      <div className="panel form-panel">
+      <div className="rounded-xl border border-[#e5eaf0] bg-white p-[35px] shadow-[0_4px_25px_#0a2f5c03] max-[760px]:px-[21px] max-[760px]:py-[25px]">
         {step === "verifie" ? (
           <div>
-            <ShieldCheck size={40} className="positive" />
-            <h2>Adresse e-mail confirmée</h2>
-            <span className="form-badge">ÉTAPE 2 / 2 · VOTRE COMPTE</span>
-            <p role="status">
+            <ShieldCheck size={40} className="text-[#16a34a]" />
+            <h2 className={h2Class}>Adresse e-mail confirmée</h2>
+            <span className={badgeClass}>ÉTAPE 2 / 2 · VOTRE COMPTE</span>
+            <p role="status" className="text-[#77818f]">
               Votre compte est créé et votre adresse e-mail est confirmée.
               Dernière étape : connectez-vous pour déposer votre pièce
               d’identité et finaliser l’ouverture de votre compte.
@@ -200,42 +210,45 @@ export default function SignupForm() {
             {({ values, setFieldValue }) =>
               step === "identity" ? (
                 <Form>
-                  <h2>Ouvrir mon compte titres</h2>
-                  <span className="form-badge">ÉTAPE 1 / 2 · VOTRE IDENTITÉ</span>
+                  <h2 className={h2Class}>Ouvrir mon compte titres</h2>
+                  <span className={badgeClass}>ÉTAPE 1 / 2 · VOTRE IDENTITÉ</span>
 
-                  <label>
+                  <label className={labelClass}>
                     Prénoms
                     <Field
                       name="firstName"
                       autoComplete="given-name"
                       placeholder="Vos prénoms"
+                      className={fieldClass}
                       suppressHydrationWarning
                     />
                     <ErrorMessage
                       name="firstName"
                       component="small"
-                      className="negative"
+                      className={errorClass}
                     />
                   </label>
-                  <label>
+                  <label className={labelClass}>
                     Nom
                     <Field
                       name="lastName"
                       autoComplete="family-name"
                       placeholder="Votre nom de famille"
+                      className={fieldClass}
                       suppressHydrationWarning
                     />
                     <ErrorMessage
                       name="lastName"
                       component="small"
-                      className="negative"
+                      className={errorClass}
                     />
                   </label>
-                  <label>
+                  <label className={labelClass}>
                     Pays de résidence
                     <Field
                       as="select"
                       name="country"
+                      className={fieldClass}
                       suppressHydrationWarning
                       onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                         const next = event.target.value as keyof typeof countries;
@@ -263,15 +276,16 @@ export default function SignupForm() {
                       ))}
                     </Field>
                   </label>
-                  <label>
+                  <label className={labelClass}>
                     Numéro de téléphone
-                    <div className="phone-input-row">
+                    <div className="flex items-stretch">
                       {phonePrefixes[values.country as keyof typeof countries] && (
-                        <span className="phone-prefix" aria-label={`Indicatif ${phonePrefixes[values.country as keyof typeof countries]}`}>
+                        <span className="flex items-center rounded-l-md border border-r-0 border-[#d8e0e8] bg-[#f4f6f8] px-3 text-[13px] font-semibold text-[#526174]" aria-label={`Indicatif ${phonePrefixes[values.country as keyof typeof countries]}`}>
                           {phonePrefixes[values.country as keyof typeof countries]}
                         </span>
                       )}
                       <input
+                        className="mt-[7px] block min-w-0 w-full flex-1 rounded-md rounded-l-none border border-[#e0e7ee] bg-white px-[13px] py-3 text-xs text-[#374151] focus-ring"
                         name="phone"
                         type="tel"
                         autoComplete="tel"
@@ -292,25 +306,26 @@ export default function SignupForm() {
                     <ErrorMessage
                       name="phone"
                       component="small"
-                      className="negative"
+                      className={errorClass}
                     />
                   </label>
-                  <label>
+                  <label className={labelClass}>
                     Adresse e-mail
                     <Field
                       name="email"
                       type="email"
                       placeholder="vous@exemple.com"
+                      className={fieldClass}
                       suppressHydrationWarning
                     />
                     <ErrorMessage
                       name="email"
                       component="small"
-                      className="negative"
+                      className={errorClass}
                     />
                   </label>
                   {error && (
-                    <small role="alert" className="negative">
+                    <small role="alert" className="text-[#dc2626]">
                       {error}
                     </small>
                   )}
@@ -321,18 +336,19 @@ export default function SignupForm() {
               ) : (
                 <>
                   <form key={step} onSubmit={secure}>
-                    <h2>
+                    <h2 className={h2Class}>
                       {step === "password"
                         ? "Sécuriser mon compte"
                         : "Vérifier mon adresse"}
                     </h2>
-                    <span className="form-badge">ÉTAPE 2 / 2 · VOTRE COMPTE</span>
+                    <span className={badgeClass}>ÉTAPE 2 / 2 · VOTRE COMPTE</span>
                     {step === "password" ? (
                       <>
-                        <label>
+                        <label className={labelClass}>
                           Mot de passe
-                          <div className="password-input-row">
+                          <div className="relative flex items-center">
                             <input
+                              className={`${fieldClass} pr-12`}
                               type={showPassword ? "text" : "password"}
                               name="password"
                               minLength={8}
@@ -344,17 +360,17 @@ export default function SignupForm() {
                               aria-describedby="password-requirements"
                               suppressHydrationWarning
                             />
-                            <button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} suppressHydrationWarning>
+                            <button type="button" className={toggleClass} onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} suppressHydrationWarning>
                               {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                             </button>
                           </div>
                         </label>
                         <div
                           id="password-requirements"
-                          className="password-requirements"
+                          className="mb-4 grid grid-cols-2 gap-x-[14px] gap-y-[7px] rounded-[7px] border border-[#e7edf3] bg-[#f7f9fb] px-[15px] py-[13px] mt-[-5px]"
                           aria-live="polite"
                         >
-                          <div className="password-strength">
+                          <div className="col-span-full flex justify-between text-[11px] text-[#0a2f5c]">
                             <span>Force du mot de passe</span>
                             <b>
                               {passwordRequirements.filter((rule) =>
@@ -373,18 +389,19 @@ export default function SignupForm() {
                               key={rule.label}
                               className={
                                 rule.test(password)
-                                  ? "requirement met"
-                                  : "requirement"
+                                  ? "text-[10px] text-[#15803d]"
+                                  : "text-[10px] text-[#8792a0]"
                               }
                             >
                               {rule.test(password) ? "✓" : "○"} {rule.label}
                             </small>
                           ))}
                         </div>
-                        <label>
+                        <label className={labelClass}>
                           Confirmer le mot de passe
-                          <div className="password-input-row">
+                          <div className="relative flex items-center">
                             <input
+                              className={`${fieldClass} pr-12`}
                               type={showPasswordConfirmation ? "text" : "password"}
                               name="confirmation"
                               minLength={8}
@@ -395,22 +412,23 @@ export default function SignupForm() {
                               onChange={(e) => setPasswordConfirmation(e.target.value)}
                               suppressHydrationWarning
                             />
-                            <button type="button" className="password-toggle" onClick={() => setShowPasswordConfirmation((visible) => !visible)} aria-label={showPasswordConfirmation ? "Masquer la confirmation" : "Afficher la confirmation"} suppressHydrationWarning>
+                            <button type="button" className={toggleClass} onClick={() => setShowPasswordConfirmation((visible) => !visible)} aria-label={showPasswordConfirmation ? "Masquer la confirmation" : "Afficher la confirmation"} suppressHydrationWarning>
                               {showPasswordConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}
                             </button>
                           </div>
-                          {passwordConfirmation && <small role="status" className={password === passwordConfirmation ? "password-match" : "password-mismatch"}>{password === passwordConfirmation ? "Les mots de passe correspondent." : "Les mots de passe ne correspondent pas."}</small>}
+                          {passwordConfirmation && <small role="status" className={password === passwordConfirmation ? "mt-[5px] block text-[#15803d]" : "mt-[5px] block text-[#b42318]"}>{password === passwordConfirmation ? "Les mots de passe correspondent." : "Les mots de passe ne correspondent pas."}</small>}
                         </label>
                       </>
                     ) : (
                       <>
-                        <p>
+                        <p className="text-[#77818f]">
                           Si un code a été envoyé à {draft?.email}, saisissez-le
                           ci-dessous.
                         </p>
-                        <label>
+                        <label className={labelClass}>
                           Code reçu par e-mail
                           <input
+                            className={fieldClass}
                             name="otp"
                             required
                             pattern="[0-9]{6}"
@@ -423,7 +441,7 @@ export default function SignupForm() {
                       </>
                     )}
                     {error && (
-                      <small role="status" className="negative">
+                      <small role="status" className="text-[#dc2626]">
                         {error}
                       </small>
                     )}
@@ -435,7 +453,7 @@ export default function SignupForm() {
                   {step === "code" && (
                     <button
                       type="button"
-                      className="link"
+                      className={linkClass}
                       onClick={resend}
                       disabled={busy}
                       suppressHydrationWarning
@@ -443,7 +461,7 @@ export default function SignupForm() {
                       Renvoyer le code
                     </button>
                   )}
-                  <a className="link" href="/connexion" suppressHydrationWarning>
+                  <a className={linkClass} href="/connexion" suppressHydrationWarning>
                     J’ai déjà un compte
                   </a>
                 </>
