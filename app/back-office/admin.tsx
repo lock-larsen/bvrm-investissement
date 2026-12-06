@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ComponentType, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   ArrowDownLeft, ArrowUpRight, ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleDollarSign, Clock,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { fmt, indices, stocks, variation } from '../data';
 import { countries } from '../../lib/onboarding';
+import { RefreshButton } from '../../components/refresh-button';
 
 type Request = {
   id: string; kind: string; amount: string | null; channel: string | null;
@@ -115,6 +116,39 @@ const avatarClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-f
 const sidebarWidth = 'lg:pl-[272px]';
 const donutC = 2 * Math.PI * 40;
 
+let audioContext: AudioContext | null = null;
+function unlockAudio() {
+  try {
+    audioContext ??= new AudioContext();
+    if (audioContext.state === 'suspended') void audioContext.resume();
+  } catch {
+    audioContext = null;
+  }
+}
+function playRequestAlert() {
+  try {
+    unlockAudio();
+    if (!audioContext) return;
+    const ctx = audioContext;
+    const start = ctx.currentTime + 0.02;
+    [659.25, 880, 1174.66].forEach((frequency, i) => {
+      const at = start + i * 0.18;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.22, at + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+      oscillator.connect(gain).connect(ctx.destination);
+      oscillator.start(at);
+      oscillator.stop(at + 0.55);
+    });
+  } catch {
+    audioContext = null;
+  }
+}
+
 export default function Admin() {
   const [state, setState] = useState<'loading' | 'login' | 'ready'>('loading');
   const [email, setEmail] = useState('');
@@ -136,6 +170,8 @@ export default function Admin() {
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState<'ok' | 'error'>('ok');
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const knownRequests = useRef<Set<string> | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
@@ -149,10 +185,41 @@ export default function Admin() {
     setKycCases(data.kycCases ?? []);
     setOrders(data.orders ?? []);
     setInvestors(data.investors ?? []);
+    const moneyRequests: Request[] = (data.requests ?? []).filter((req: Request) => req.kind === 'deposit' || req.kind === 'withdrawal');
+    const ids = new Set(moneyRequests.map(req => req.id));
+    const known = knownRequests.current;
+    if (!known) {
+      const pendingNew = moneyRequests.filter(req => req.status === 'pending');
+      if (pendingNew.length) playRequestAlert();
+    } else {
+      const fresh = moneyRequests.filter(req => !known.has(req.id));
+      if (fresh.length) {
+        playRequestAlert();
+        setMessageType('ok');
+        setMessage(`${fresh.length} nouvelle(s) demande(s) dépôt/retrait à traiter.`);
+      }
+    }
+    knownRequests.current = ids;
     setState('ready');
   }, []);
 
   useEffect(() => { load().catch(() => setState('login')); }, [load]);
+
+  useEffect(() => {
+    const id = setInterval(() => { load().catch(() => null); }, 30000);
+    return () => clearInterval(id);
+  }, [load]);
+
+  async function refresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try { await load(); }
+    catch {
+      setMessageType('error');
+      setMessage('Back-office temporairement indisponible.');
+    }
+    finally { setRefreshing(false); }
+  }
 
   useEffect(() => {
     const clock = () => setTime(new Date().toLocaleTimeString('fr-FR', { timeZone: 'Africa/Abidjan' }));
@@ -188,6 +255,7 @@ export default function Admin() {
   const submit = (action: string) => (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const v = new FormData(event.currentTarget);
+    if (action === 'login') unlockAudio();
     post({ action, email: v.get('email'), password: v.get('password') });
   };
 
@@ -282,8 +350,9 @@ export default function Admin() {
   });
 
   if (state === 'loading') return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f6f8fb]">
-      <p role="status" className="text-sm text-slate-500">Chargement du back-office…</p>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f3f5f8] px-6" role="status">
+      <img src="/logo-bvrm.jpg" alt="" className="size-12 animate-pulse rounded-full object-contain" />
+      <p className="text-xs text-[#77818f]">Chargement du back-office…</p>
     </main>
   );
 
@@ -428,6 +497,8 @@ export default function Admin() {
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+          <RefreshButton refreshing={refreshing} onClick={refresh} label="Actualiser les données de cette page" />
+          <span className="hidden h-6 w-px bg-[#e6ebf1] sm:block" />
           <span className="hidden items-center gap-2 text-[11px] font-semibold text-[#5c6b7d] md:flex">
             <Clock size={14} className="text-[#a4862a]" />
             <span className={num}>{time || '--:--:--'}</span>
@@ -1143,8 +1214,9 @@ export default function Admin() {
                   <ArrowLeft size={15} /> Retour à la liste des investisseurs
                 </button>
                 {investorLoading && (
-                  <section className={`${panelClass} p-10 text-center`}>
-                    <p role="status" className="text-sm text-slate-500">Chargement de la fiche investisseur…</p>
+                  <section className={`${panelClass} flex flex-col items-center justify-center gap-4 p-12`} role="status">
+                    <img src="/logo-bvrm.jpg" alt="" className="size-12 animate-pulse rounded-full object-contain" />
+                    <p className="text-xs text-[#77818f]">Chargement de la fiche investisseur…</p>
                   </section>
                 )}
                 {!investorLoading && p && (
