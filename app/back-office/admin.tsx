@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState, type ComponentType, type CSSProperties, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
-  ArrowDownLeft, ArrowUpRight, ArrowRight, BadgeCheck, Ban, Bell, CircleDollarSign, Clock,
-  ChevronRight, Eye, EyeOff, Hourglass, Inbox, LayoutDashboard, LogOut, Menu, RotateCcw,
-  Search, ShieldCheck, Wallet, X,
+  ArrowDownLeft, ArrowUpRight, ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleDollarSign, Clock,
+  ChevronRight, Eye, EyeOff, Hourglass, Inbox, Landmark, LayoutDashboard, LogOut, Menu,
+  RotateCcw, Search, ShieldCheck, TrendingUp, Users, Wallet, X,
 } from 'lucide-react';
 import { fmt, indices, stocks, variation } from '../data';
+import { countries } from '../../lib/onboarding';
 
 type Request = {
   id: string; kind: string; amount: string | null; channel: string | null;
@@ -20,13 +21,50 @@ type KycCase = {
   user_id: string; first_name: string; last_name: string; contact_email: string | null;
   status: string; submitted_at: string | null; decided_at: string | null; document_count: number;
 };
-type SectionId = 'overview' | 'transactions' | 'kyc';
+type TradeOrder = {
+  id: string; user_id: string; side: string; order_type: string; quantity: number;
+  unit_price: string; gross: string; fee: string; status: string;
+  created_at: string; closed_at: string | null;
+  code: string; name: string; kind: string;
+  coupon_rate: string | null; maturity_date: string | null;
+  first_name: string; last_name: string;
+};
+type InvestorRow = {
+  user_id: string; first_name: string; last_name: string; phone: string;
+  country_code: string; created_at: string; activated_at: string | null;
+  kyc_status: string | null; contact_email: string | null;
+  cash_available: string; cash_reserved: string;
+  order_count: number; portfolio_value: string;
+};
+type InvestorDetail = {
+  profile: {
+    user_id: string; first_name: string; last_name: string; full_name: string;
+    phone: string; country_code: string; created_at: string;
+    activated_at: string | null; kyc_status: string | null;
+    submitted_at: string | null; decided_at: string | null;
+    available: string | null; reserved: string | null; opened_at: string | null;
+    contact_email: string | null; portfolio_value: string | null;
+  };
+  operations: Request[];
+  holdings: {
+    instrument_id: number; code: string; name: string; kind: string;
+    available: number; reserved: number;
+    coupon_rate: string | null; maturity_date: string | null;
+    last_price: string | null; valuation: string | null;
+  }[];
+  orders: TradeOrder[];
+};
+type SectionId = 'overview' | 'transactions' | 'kyc' | 'orders' | 'investors';
 type Filters = { query: string; kind: string; channel: string; status: string; date: string };
 const emptyFilters: Filters = { query: '', kind: 'all', channel: 'all', status: 'all', date: '' };
+type OrderFilters = { query: string; side: string; kind: string; status: string };
+const emptyOrderFilters: OrderFilters = { query: '', side: 'all', kind: 'all', status: 'all' };
 const navItems: { id: SectionId; label: string; icon: ComponentType<{ size?: number | string; className?: string }> }[] = [
   { id: 'overview', label: 'Vue d’ensemble', icon: LayoutDashboard },
   { id: 'transactions', label: 'Dépôts et retraits', icon: Wallet },
   { id: 'kyc', label: 'Validation KYC', icon: ShieldCheck },
+  { id: 'orders', label: 'Ordres', icon: TrendingUp },
+  { id: 'investors', label: 'Investisseurs', icon: Users },
 ];
 const channelLabel = (channel: string | null) => channel === 'mobile_money' ? 'Mobile Money' : channel === 'bank' ? 'Virement bancaire' : '—';
 const kindLabel = (r: Request) => r.kind === 'deposit' ? (r.is_activation ? 'Dépôt d’activation' : 'Dépôt') : 'Retrait';
@@ -53,6 +91,19 @@ const kycPill: Record<string, string> = {
   approved: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70',
   rejected: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/70',
 };
+const orderStatusLabel: Record<string, string> = {
+  pending: 'En attente', executed: 'Exécuté', cancelled: 'Annulé',
+};
+const orderPill: Record<string, string> = {
+  pending: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70',
+  executed: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70',
+  cancelled: 'bg-slate-100 text-slate-500 ring-1 ring-slate-200',
+};
+const kindOfTitle = (kind: string) => kind === 'bond' ? 'Obligation' : 'Action';
+const maturityLabel = (value: string | null) =>
+  value ? new Date(value).toLocaleDateString('fr-FR', { dateStyle: 'long' }) : '—';
+const countryName = (code: string) =>
+  (countries as Record<string, string>)[code] ?? code;
 const date = (value: string) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 const initials = (first: string, last: string) => `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 const loginField = 'mt-2 block w-full rounded-lg border border-[#dde5ed] bg-white px-3.5 py-3 text-xs text-[#26374d] outline-none transition-colors placeholder:text-[#a6b2c1] focus:border-[#c9a227] focus:ring-2 focus:ring-[#c9a22729]';
@@ -69,6 +120,12 @@ export default function Admin() {
   const [email, setEmail] = useState('');
   const [requests, setRequests] = useState<Request[]>([]);
   const [kycCases, setKycCases] = useState<KycCase[]>([]);
+  const [orders, setOrders] = useState<TradeOrder[]>([]);
+  const [investors, setInvestors] = useState<InvestorRow[]>([]);
+  const [investor, setInvestor] = useState<InvestorDetail | null>(null);
+  const [investorLoading, setInvestorLoading] = useState(false);
+  const [orderFilters, setOrderFilters] = useState<OrderFilters>(emptyOrderFilters);
+  const [investorQuery, setInvestorQuery] = useState('');
   const [section, setSection] = useState<SectionId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [openMenu, setOpenMenu] = useState<'none' | 'bell' | 'user'>('none');
@@ -90,6 +147,8 @@ export default function Admin() {
     setEmail(data.email);
     setRequests(data.requests);
     setKycCases(data.kycCases ?? []);
+    setOrders(data.orders ?? []);
+    setInvestors(data.investors ?? []);
     setState('ready');
   }, []);
 
@@ -155,6 +214,28 @@ export default function Admin() {
     if (!window.matchMedia('(min-width: 1024px)').matches) setSidebarOpen(false);
   };
 
+  const openInvestor = async (userId: string) => {
+    setInvestor(null);
+    setInvestorLoading(true);
+    goTo('investors');
+    try {
+      const r = await fetch(`/api/back-office?investor=${userId}`, { cache: 'no-store' });
+      if (!r.ok) throw Error('Détail investisseur indisponible.');
+      setInvestor(await r.json());
+    } catch {
+      setMessageType('error');
+      setMessage('Détail investisseur indisponible.');
+      setSection('overview');
+    } finally {
+      setInvestorLoading(false);
+    }
+  };
+
+  const closeInvestor = () => {
+    setInvestor(null);
+    setInvestorQuery('');
+  };
+
   const openRequest = (id: string) => {
     setFilters(emptyFilters);
     setHighlightId(id);
@@ -181,6 +262,22 @@ export default function Admin() {
   const kycVisible = kycCases.filter(k => {
     if (kycFilters.status !== 'all' && k.status !== kycFilters.status) return false;
     if (kycQuery && !`${k.first_name} ${k.last_name} ${k.contact_email ?? ''}`.toLowerCase().includes(kycQuery)) return false;
+    return true;
+  });
+  const pendingOrders = orders.filter(o => o.status === 'pending');
+  const orderQuery = orderFilters.query.trim().toLowerCase();
+  const ordersVisible = orders.filter(o => {
+    if (orderFilters.side !== 'all' && o.side !== orderFilters.side) return false;
+    if (orderFilters.kind !== 'all' && o.kind !== orderFilters.kind) return false;
+    if (orderFilters.status !== 'all' && o.status !== orderFilters.status) return false;
+    if (orderQuery && !`${o.code} ${o.name} ${o.first_name} ${o.last_name}`.toLowerCase().includes(orderQuery)) return false;
+    return true;
+  });
+  const orderFiltersActive = orderFilters.query !== '' || orderFilters.side !== 'all' || orderFilters.kind !== 'all' || orderFilters.status !== 'all';
+  const setOrderFilter = (key: keyof OrderFilters, value: string) => setOrderFilters(f => ({ ...f, [key]: value }));
+  const investorQueryLower = investorQuery.trim().toLowerCase();
+  const investorsVisible = investors.filter(i => {
+    if (investorQueryLower && !`${i.first_name} ${i.last_name} ${i.contact_email ?? ''} ${i.phone}`.toLowerCase().includes(investorQueryLower)) return false;
     return true;
   });
 
@@ -432,7 +529,7 @@ export default function Admin() {
           <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[1.6px] text-[#6d87a6]">Dashboard</p>
           {navItems.map(({ id, label, icon: Icon }) => {
             const active = id === section;
-            const badge = id === 'transactions' ? pending.length : id === 'kyc' ? kycPending.length : 0;
+            const badge = id === 'transactions' ? pending.length : id === 'kyc' ? kycPending.length : id === 'orders' ? pendingOrders.length : 0;
             return (
               <button key={id}
                 className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-200 ${active ? 'bg-white/[0.08] text-white' : 'text-[#c8d6e5] hover:bg-white/[0.05] hover:text-white'}`}
@@ -880,6 +977,458 @@ export default function Admin() {
                 )}
               </div>
             </section>
+          )}
+
+          {section === 'orders' && (
+            <section className={panelClass}>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef2f7] px-6 py-5">
+                <div>
+                  <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Salle de marché</small>
+                  <h2 className="text-[22px] font-bold text-[#0a2f5c]">Passation des ordres</h2>
+                  <p className="mt-0.5 text-xs text-slate-400">Achats et ventes d’actions et d’obligations transmis par les investisseurs : exécutez ou annulez les ordres en attente.</p>
+                </div>
+                <span className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${pendingOrders.length ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'}`}>
+                  {pendingOrders.length} ordre{pendingOrders.length > 1 ? 's' : ''} à traiter
+                </span>
+              </div>
+              <div className="flex flex-col gap-2.5 px-6 py-5 lg:flex-row lg:items-center lg:gap-2">
+                <label className="relative block min-w-0 flex-1">
+                  <span className="sr-only">Rechercher par titre ou investisseur</span>
+                  <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    value={orderFilters.query}
+                    onChange={e => setOrderFilter('query', e.target.value)}
+                    placeholder="Code ou nom du titre, nom de l’investisseur…"
+                    className={`${controlClass} pl-9 placeholder:font-normal placeholder:text-slate-400`} />
+                </label>
+                <label className="block lg:w-[128px] lg:shrink-0">
+                  <span className="sr-only">Sens de l’ordre</span>
+                  <select value={orderFilters.side} onChange={e => setOrderFilter('side', e.target.value)} className={controlClass}>
+                    <option value="all">Sens : tous</option>
+                    <option value="buy">Achats</option>
+                    <option value="sell">Ventes</option>
+                  </select>
+                </label>
+                <label className="block lg:w-[168px] lg:shrink-0">
+                  <span className="sr-only">Nature du titre</span>
+                  <select value={orderFilters.kind} onChange={e => setOrderFilter('kind', e.target.value)} className={controlClass}>
+                    <option value="all">Nature : toutes</option>
+                    <option value="equity">Actions</option>
+                    <option value="bond">Obligations</option>
+                  </select>
+                </label>
+                <label className="block lg:w-[168px] lg:shrink-0">
+                  <span className="sr-only">Statut de l’ordre</span>
+                  <select value={orderFilters.status} onChange={e => setOrderFilter('status', e.target.value)} className={controlClass}>
+                    <option value="all">Statut : tous</option>
+                    {Object.entries(orderStatusLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+                {orderFiltersActive && (
+                  <button
+                    className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-[#e5eaf0] text-slate-500 transition hover:bg-slate-50"
+                    title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres"
+                    onClick={() => setOrderFilters(emptyOrderFilters)}>
+                    <RotateCcw size={15} />
+                  </button>
+                )}
+              </div>
+              <div className="overflow-x-auto border-t border-[#eef2f7]">
+                <table className="w-full min-w-[1180px] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
+                      <th scope="col" className="px-4 py-3.5 font-bold">Titre</th>
+                      <th scope="col" className="px-4 py-3.5 font-bold">Nature</th>
+                      <th scope="col" className="px-4 py-3.5 font-bold">Investisseur</th>
+                      <th scope="col" className="px-4 py-3.5 font-bold">Sens</th>
+                      <th scope="col" className="px-4 py-3.5 font-bold">Type</th>
+                      <th scope="col" className="px-4 py-3.5 text-right font-bold">Quantité</th>
+                      <th scope="col" className="px-4 py-3.5 text-right font-bold">Prix unit.</th>
+                      <th scope="col" className="px-4 py-3.5 text-right font-bold">Montant brut</th>
+                      <th scope="col" className="px-4 py-3.5 text-right font-bold">Frais</th>
+                      <th scope="col" className="px-4 py-3.5 font-bold">Statut</th>
+                      <th scope="col" className="px-4 py-3.5 font-bold">Transmis le</th>
+                      <th scope="col" className="px-4 py-3.5 text-right font-bold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ordersVisible.map(o => (
+                      <tr key={o.id} className="border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40">
+                        <td className="px-4 py-4">
+                          <span className="block text-xs font-bold text-[#0a2f5c]">{o.code}</span>
+                          <span className="block max-w-[220px] truncate text-[11px] text-slate-400">{o.name}</span>
+                        </td>
+                        <td className="px-4 py-4">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${o.kind === 'bond' ? 'bg-[#fdf6e3] text-[#8a6d1a]' : 'bg-[#0a2f5c]/5 text-[#0a2f5c]'}`}>
+                            {o.kind === 'bond' ? <Landmark size={11} /> : <TrendingUp size={11} />}{kindOfTitle(o.kind)}
+                          </span>
+                          {o.kind === 'bond' && o.coupon_rate && (
+                            <span className="mt-1 block text-[10px] text-slate-400 tabular-nums">Coupon {Number(o.coupon_rate).toLocaleString('fr-FR')} % · {maturityLabel(o.maturity_date)}</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-4">
+                          <button
+                            className="flex cursor-pointer items-center gap-2.5 rounded-lg text-left transition-colors hover:opacity-80 focus-ring"
+                            onClick={() => openInvestor(o.user_id)}
+                            title="Ouvrir la fiche de l’investisseur">
+                            <span className={avatarClass}>{initials(o.first_name, o.last_name)}</span>
+                            <span>
+                              <span className="block text-xs font-bold text-[#0a2f5c]">{o.first_name} {o.last_name}</span>
+                            </span>
+                          </button>
+                        </td>
+                        <td className="px-4 py-4">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                            {o.side === 'buy' ? <ArrowDownLeft size={14} className="text-[#157347]" /> : <ArrowUpRight size={14} className="text-[#b42323]" />}
+                            {o.side === 'buy' ? 'Achat' : 'Vente'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 text-xs text-slate-600">{o.order_type === 'limit' ? 'Cours limité' : 'Au marché'}</td>
+                        <td className="px-4 py-4 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{o.quantity}</td>
+                        <td className="px-4 py-4 text-right text-xs font-semibold text-slate-600 tabular-nums">{fmt(Number(o.unit_price))} FCFA</td>
+                        <td className="px-4 py-4 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{fmt(Number(o.gross))} FCFA</td>
+                        <td className="px-4 py-4 text-right text-xs text-slate-500 tabular-nums">{fmt(Number(o.fee))} FCFA</td>
+                        <td className="px-4 py-4">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${orderPill[o.status] ?? 'bg-slate-100 text-slate-500'}`}>
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />{orderStatusLabel[o.status] ?? o.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 text-[11px] text-slate-500">{date(o.created_at)}</td>
+                        <td className="px-4 py-4">
+                          {o.status === 'pending' ? (
+                            <div className="flex justify-end gap-2">
+                              <button disabled={busy} onClick={() => post({ action: 'execute-order', id: o.id }, `Ordre ${o.side === 'buy' ? 'd’achat' : 'de vente'} ${o.code} exécuté : titres et espèces mis à jour.`)}
+                                className={`${actionBase} bg-emerald-600 text-white hover:bg-emerald-700`}>
+                                <BadgeCheck size={14} /> Exécuter
+                              </button>
+                              <button disabled={busy} onClick={() => post({ action: 'cancel-order', id: o.id }, 'Ordre annulé : réservation libérée.')}
+                                className={`${actionBase} border border-rose-200 text-rose-600 hover:bg-rose-50`}>
+                                <Ban size={14} /> Annuler
+                              </button>
+                            </div>
+                          ) : <p className="text-right text-slate-300">—</p>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!ordersVisible.length && (
+                  <div className="flex flex-col items-center gap-2 py-14 text-center">
+                    <Inbox size={28} className="text-slate-300" />
+                    <p className="text-sm text-slate-500">
+                      {orders.length ? 'Aucun résultat pour ces critères.' : 'Aucun ordre transmis pour le moment.'}
+                    </p>
+                    {orderFiltersActive && (
+                      <button className="text-xs font-bold text-[#0a2f5c] underline underline-offset-4" onClick={() => setOrderFilters(emptyOrderFilters)}>
+                        Réinitialiser les filtres
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {section === 'investors' && (
+            investor || investorLoading ? (() => {
+              const p = investor?.profile;
+              const cashAvailable = p ? Number(p.available ?? 0) : 0;
+              const cashReserved = p ? Number(p.reserved ?? 0) : 0;
+              const portfolioValue = p ? Number(p.portfolio_value ?? 0) : 0;
+              return <>
+                <button
+                  className="mb-4 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#e5eaf0] bg-white px-3.5 py-2.5 text-xs font-bold text-[#0a2f5c] transition-colors hover:bg-[#f6f9fc] focus-ring"
+                  onClick={closeInvestor}>
+                  <ArrowLeft size={15} /> Retour à la liste des investisseurs
+                </button>
+                {investorLoading && (
+                  <section className={`${panelClass} p-10 text-center`}>
+                    <p role="status" className="text-sm text-slate-500">Chargement de la fiche investisseur…</p>
+                  </section>
+                )}
+                {!investorLoading && p && (
+                  <>
+                    <section className={`${panelClass} p-6`}>
+                      <div className="flex flex-wrap items-center gap-4">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(160deg,#0a2f5c,#0d3a68)] text-[13px] font-bold text-[#dbb942]">{initials(p.first_name, p.last_name)}</span>
+                        <div className="min-w-0">
+                          <h2 className="truncate text-[22px] font-bold text-[#0a2f5c]">{p.first_name} {p.last_name}</h2>
+                          <span className="block text-xs text-slate-500">{p.contact_email ?? 'E-mail non renseigné'}</span>
+                        </div>
+                        <div className="ml-auto flex flex-wrap gap-2">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${kycPill[p.kyc_status ?? 'draft'] ?? 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'}`}>
+                            <ShieldCheck size={11} /> KYC : {kycStatusLabel[p.kyc_status ?? 'draft'] ?? (p.kyc_status === 'draft' ? 'Brouillon' : (p.kyc_status ?? 'Non soumis'))}
+                          </span>
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${p.activated_at ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70' : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70'}`}>
+                            <BadgeCheck size={11} /> {p.activated_at ? 'Compte activé' : 'Compte non activé'}
+                          </span>
+                        </div>
+                      </div>
+                      <dl className="mt-6 grid gap-4 border-t border-[#eef2f7] pt-5 sm:grid-cols-2 lg:grid-cols-4">
+                        {[
+                          { k: 'Téléphone', v: p.phone },
+                          { k: 'Pays', v: countryName(p.country_code) },
+                          { k: 'Inscrit le', v: date(p.created_at) },
+                          { k: 'Compte espèces', v: p.opened_at ? `Ouvert le ${date(p.opened_at)}` : 'Non ouvert' },
+                          { k: 'Espèces disponibles', v: `${fmt(cashAvailable)} FCFA` },
+                          { k: 'Espèces réservées', v: `${fmt(cashReserved)} FCFA` },
+                          { k: 'Valeur des titres', v: `${fmt(portfolioValue)} FCFA` },
+                          { k: 'Actif total', v: `${fmt(cashAvailable + cashReserved + portfolioValue)} FCFA` },
+                        ].map(item => (
+                          <div key={item.k}>
+                            <dt className="text-[9px] font-bold uppercase tracking-[1.1px] text-[#8794a5]">{item.k}</dt>
+                            <dd className={`mt-1 text-xs font-bold text-[#0a2f5c] tabular-nums`}>{item.v}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                    <section className={`${panelClass} mt-4`}>
+                      <div className="border-b border-[#eef2f7] px-6 py-5">
+                        <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Caisse</small>
+                        <h3 className="text-[16px] font-bold text-[#0a2f5c]">Dépôts et retraits</h3>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                          <thead>
+                            <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
+                              <th scope="col" className="px-4 py-3 font-bold">N° de série</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Type</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Canal</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Montant</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Statut</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Demande</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Crédité le</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {investor!.operations.map(r => (
+                              <tr key={r.id} className="border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40">
+                                <td className="px-4 py-3.5"><code className="rounded-md border border-[#e5eaf0] bg-white px-2 py-1 text-[11px] font-bold tracking-wider text-[#0a2f5c]">{r.serial_code ?? '—'}</code></td>
+                                <td className="px-4 py-3.5 text-xs font-semibold text-slate-600">{kindLabel(r)}</td>
+                                <td className="px-4 py-3.5 text-xs text-slate-600">{channelLabel(r.channel)}{r.provider_name ? <span className="block text-[10px] text-slate-400">{r.provider_name}</span> : null}</td>
+                                <td className="px-4 py-3.5 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{r.amount ? `${fmt(Number(r.amount))} FCFA` : '—'}</td>
+                                <td className="px-4 py-3.5">
+                                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusPill[r.status] ?? 'bg-slate-100 text-slate-500'}`}>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-current" />{statusLabel[r.status] ?? r.status}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3.5 text-[11px] text-slate-500">{date(r.created_at)}</td>
+                                <td className="px-4 py-3.5 text-[11px] text-slate-500">{r.credited_at ? date(r.credited_at) : '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {!investor!.operations.length && (
+                          <p className="py-10 text-center text-sm text-slate-500">Aucun dépôt ni retrait pour cet investisseur.</p>
+                        )}
+                      </div>
+                    </section>
+                    <section className={`${panelClass} mt-4`}>
+                      <div className="border-b border-[#eef2f7] px-6 py-5">
+                        <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Portefeuille</small>
+                        <h3 className="text-[16px] font-bold text-[#0a2f5c]">Actions et obligations détenues</h3>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[860px] border-collapse text-left text-sm">
+                          <thead>
+                            <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
+                              <th scope="col" className="px-4 py-3 font-bold">Titre</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Nature</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Disponible</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Réservé</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Dernier cours</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Valorisation</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {investor!.holdings.map(h => (
+                              <tr key={h.instrument_id} className="border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40">
+                                <td className="px-4 py-3.5">
+                                  <span className="block text-xs font-bold text-[#0a2f5c]">{h.code}</span>
+                                  <span className="block max-w-[240px] truncate text-[11px] text-slate-400">{h.name}</span>
+                                </td>
+                                <td className="px-4 py-3.5">
+                                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${h.kind === 'bond' ? 'bg-[#fdf6e3] text-[#8a6d1a]' : 'bg-[#0a2f5c]/5 text-[#0a2f5c]'}`}>
+                                    {h.kind === 'bond' ? <Landmark size={11} /> : <TrendingUp size={11} />}{kindOfTitle(h.kind)}
+                                  </span>
+                                  {h.kind === 'bond' && h.coupon_rate && (
+                                    <span className="mt-1 block text-[10px] text-slate-400 tabular-nums">Coupon {Number(h.coupon_rate).toLocaleString('fr-FR')} % · échéance {maturityLabel(h.maturity_date)}</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3.5 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{h.available}</td>
+                                <td className="px-4 py-3.5 text-right text-xs text-slate-500 tabular-nums">{h.reserved}</td>
+                                <td className="px-4 py-3.5 text-right text-xs font-semibold text-slate-600 tabular-nums">{h.last_price ? `${fmt(Number(h.last_price))} FCFA` : '—'}</td>
+                                <td className="px-4 py-3.5 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{h.valuation ? `${fmt(Number(h.valuation))} FCFA` : '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {!investor!.holdings.length && (
+                          <p className="py-10 text-center text-sm text-slate-500">Aucun titre détenu : les lignes apparaîtront après exécution des ordres d’achat.</p>
+                        )}
+                      </div>
+                    </section>
+                    <section className={`${panelClass} mt-4`}>
+                      <div className="border-b border-[#eef2f7] px-6 py-5">
+                        <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Négociation</small>
+                        <h3 className="text-[16px] font-bold text-[#0a2f5c]">Actions et obligations achetées et vendues</h3>
+                        <p className="mt-0.5 text-xs text-slate-400">Historique complet des ordres transmis par cet investisseur.</p>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+                          <thead>
+                            <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
+                              <th scope="col" className="px-4 py-3 font-bold">Date</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Titre</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Nature</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Sens</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Type</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Quantité</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Prix unit.</th>
+                              <th scope="col" className="px-4 py-3 text-right font-bold">Montant brut</th>
+                              <th scope="col" className="px-4 py-3 font-bold">Statut</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {investor!.orders.map(o => (
+                              <tr key={o.id} className="border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40">
+                                <td className="px-4 py-3.5 text-[11px] text-slate-500">{date(o.created_at)}</td>
+                                <td className="px-4 py-3.5">
+                                  <span className="block text-xs font-bold text-[#0a2f5c]">{o.code}</span>
+                                  <span className="block max-w-[200px] truncate text-[11px] text-slate-400">{o.name}</span>
+                                </td>
+                                <td className="px-4 py-3.5 text-xs font-semibold text-slate-600">{kindOfTitle(o.kind)}</td>
+                                <td className="px-4 py-3.5">
+                                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                                    {o.side === 'buy' ? <ArrowDownLeft size={14} className="text-[#157347]" /> : <ArrowUpRight size={14} className="text-[#b42323]" />}
+                                    {o.side === 'buy' ? 'Achat' : 'Vente'}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3.5 text-xs text-slate-600">{o.order_type === 'limit' ? 'Cours limité' : 'Au marché'}</td>
+                                <td className="px-4 py-3.5 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{o.quantity}</td>
+                                <td className="px-4 py-3.5 text-right text-xs font-semibold text-slate-600 tabular-nums">{fmt(Number(o.unit_price))} FCFA</td>
+                                <td className="px-4 py-3.5 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{fmt(Number(o.gross))} FCFA</td>
+                                <td className="px-4 py-3.5">
+                                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${orderPill[o.status] ?? 'bg-slate-100 text-slate-500'}`}>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-current" />{orderStatusLabel[o.status] ?? o.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {!investor!.orders.length && (
+                          <p className="py-10 text-center text-sm text-slate-500">Aucun ordre transmis par cet investisseur.</p>
+                        )}
+                      </div>
+                    </section>
+                  </>
+                )}
+              </>;
+            })() : (() => {
+              const totalCash = investors.reduce((sum, i) => sum + Number(i.cash_available ?? 0) + Number(i.cash_reserved ?? 0), 0);
+              const totalPortfolio = investors.reduce((sum, i) => sum + Number(i.portfolio_value ?? 0), 0);
+              const activatedCount = investors.filter(i => i.activated_at).length;
+              return <>
+                <section className={`${panelClass} p-6`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Clients</small>
+                      <h2 className="text-[22px] font-bold text-[#0a2f5c]">Investisseurs</h2>
+                      <p className="mt-0.5 text-xs text-slate-400">Cliquez sur un investisseur pour ouvrir sa fiche complète : profil, dépôts/retraits, titres détenus et ordres.</p>
+                    </div>
+                    <span className="rounded-full bg-[#0a2f5c]/5 px-3 py-1.5 text-[11px] font-bold text-[#0a2f5c]">
+                      {investorsVisible.length} investisseur{investorsVisible.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <dl className="mt-5 grid gap-4 border-t border-[#eef2f7] pt-5 sm:grid-cols-3">
+                    {[
+                      { k: 'Comptes activés', v: `${activatedCount} / ${investors.length}` },
+                      { k: 'Encours espèces', v: `${fmt(totalCash)} FCFA` },
+                      { k: 'Encours titres', v: `${fmt(totalPortfolio)} FCFA` },
+                    ].map(item => (
+                      <div key={item.k}>
+                        <dt className="text-[9px] font-bold uppercase tracking-[1.1px] text-[#8794a5]">{item.k}</dt>
+                        <dd className="mt-1 text-sm font-bold text-[#0a2f5c] tabular-nums">{item.v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+                <section className={`${panelClass} mt-4`}>
+                  <div className="px-6 py-5">
+                    <label className="relative block">
+                      <span className="sr-only">Rechercher un investisseur par nom, e-mail ou téléphone</span>
+                      <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="search"
+                        value={investorQuery}
+                        onChange={e => setInvestorQuery(e.target.value)}
+                        placeholder="Nom, e-mail ou téléphone de l’investisseur…"
+                        className={`${controlClass} pl-9 placeholder:font-normal placeholder:text-slate-400`} />
+                    </label>
+                  </div>
+                  <div className="overflow-x-auto border-t border-[#eef2f7]">
+                    <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
+                          <th scope="col" className="px-4 py-3.5 font-bold">Investisseur</th>
+                          <th scope="col" className="px-4 py-3.5 font-bold">Téléphone</th>
+                          <th scope="col" className="px-4 py-3.5 font-bold">Pays</th>
+                          <th scope="col" className="px-4 py-3.5 font-bold">KYC</th>
+                          <th scope="col" className="px-4 py-3.5 font-bold">Compte</th>
+                          <th scope="col" className="px-4 py-3.5 text-right font-bold">Espèces</th>
+                          <th scope="col" className="px-4 py-3.5 text-right font-bold">Titres</th>
+                          <th scope="col" className="px-4 py-3.5 text-right font-bold">Ordres</th>
+                          <th scope="col" className="px-4 py-3.5 text-right font-bold"><span className="sr-only">Ouvrir la fiche</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {investorsVisible.map(i => (
+                          <tr key={i.user_id}
+                            className="cursor-pointer border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40"
+                            onClick={() => openInvestor(i.user_id)}>
+                            <td className="px-4 py-4">
+                              <span className="flex items-center gap-2.5">
+                                <span className={avatarClass}>{initials(i.first_name, i.last_name)}</span>
+                                <span>
+                                  <span className="block text-xs font-bold text-[#0a2f5c]">{i.first_name} {i.last_name}</span>
+                                  <span className="block text-[11px] text-slate-400">{i.contact_email ?? 'E-mail non renseigné'}</span>
+                                </span>
+                              </span>
+                            </td>
+                            <td className="px-4 py-4 text-xs font-semibold text-slate-600 tabular-nums">{i.phone}</td>
+                            <td className="px-4 py-4 text-xs text-slate-600">{countryName(i.country_code)}</td>
+                            <td className="px-4 py-4">
+                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${kycPill[i.kyc_status ?? 'draft'] ?? 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'}`}>
+                                <span className="h-1.5 w-1.5 rounded-full bg-current" />{kycStatusLabel[i.kyc_status ?? 'draft'] ?? (i.kyc_status === 'draft' ? 'Brouillon' : (i.kyc_status ?? 'Non soumis'))}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4">
+                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${i.activated_at ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70' : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70'}`}>
+                                <span className="h-1.5 w-1.5 rounded-full bg-current" />{i.activated_at ? 'Activé' : 'Non activé'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{fmt(Number(i.cash_available ?? 0) + Number(i.cash_reserved ?? 0))} FCFA</td>
+                            <td className="px-4 py-4 text-right text-xs font-bold text-[#0a2f5c] tabular-nums">{fmt(Number(i.portfolio_value ?? 0))} FCFA</td>
+                            <td className="px-4 py-4 text-right text-xs font-semibold text-slate-600 tabular-nums">{i.order_count}</td>
+                            <td className="px-4 py-4 text-right"><ChevronRight size={16} className="ml-auto text-[#a6b2c1]" /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {!investorsVisible.length && (
+                      <div className="flex flex-col items-center gap-2 py-14 text-center">
+                        <Users size={28} className="text-slate-300" />
+                        <p className="text-sm text-slate-500">
+                          {investors.length ? 'Aucun investisseur ne correspond à cette recherche.' : 'Aucun investisseur enregistré pour le moment.'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </>;
+            })()
           )}
         </main>
         <footer className="py-6 text-center text-xs text-slate-400">BVRM Investissement — console d’administration</footer>
