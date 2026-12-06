@@ -57,7 +57,7 @@ const channelLabel = (channel: string) => channel === 'mobile_money' ? 'Mobile M
 const waLink = (serial: string, amount: number, channel: string, name: string) =>
   `https://wa.me/?text=${encodeURIComponent(`Bonjour, je souhaite créditer mon compte BVRM.\nNuméro de série : ${serial}\nMontant : ${fmt(amount)} FCFA\nMoyen de paiement : ${channelLabel(channel)}\nTitulaire : ${name}`)}`;
 const sections: { id: SectionId; label: string; icon: ComponentType<{ size?: number | string; className?: string }> }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
   { id: 'ordres', label: 'Ordres et portefeuille', icon: TrendingUp },
   { id: 'operations', label: 'Dépôt et retrait', icon: Wallet },
   { id: 'documents', label: 'Documents', icon: FolderOpen },
@@ -76,7 +76,7 @@ const h1 = 'text-[25px] font-bold leading-[1.2] tracking-[-0.03em] text-[#0a2f5c
 const sub = 'text-xs leading-[1.75] text-[#77818f]';
 const label = 'block text-[10px] font-semibold uppercase tracking-[0.9px] text-[#5c6b7d]';
 const field = 'mt-2 block w-full rounded-lg border border-[#dde5ed] bg-white px-3.5 py-3 text-xs text-[#26374d] outline-none transition-colors duration-200 placeholder:text-[#a6b2c1] focus:border-[#c9a227] focus:ring-2 focus:ring-[#c9a22729]';
-const th = 'px-4 py-3.5 text-left text-[9px] font-bold uppercase tracking-[1.1px] text-[#8794a5] whitespace-nowrap';
+const th = 'bg-[#0a2f5c] px-4 py-3.5 text-left text-[9px] font-bold uppercase tracking-[1.1px] text-white whitespace-nowrap';
 const td = 'border-t border-[#eef2f6] px-4 py-3.5 text-[11px] text-[#33455c] align-middle whitespace-nowrap';
 const num = '[font-variant-numeric:tabular-nums]';
 const tones: Record<Tone, string> = {
@@ -920,7 +920,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                 <h3 className="text-[16px] font-bold text-[#0a2f5c]">Déposer ou retirer des fonds</h3>
                 <p className={`mt-1.5 ${sub}`}>{!account.activated ? 'Compte non activé : déposez au moins 100 000 FCFA puis envoyez le numéro de série à votre agent sur WhatsApp.' : 'Les recharges de votre compte commencent à 10 000 FCFA.'}</p>
               </div>
-              <form className="flex max-w-2xl flex-col gap-4 p-6 pt-3" onSubmit={e => {
+              <form className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 p-6 pt-3" onSubmit={e => {
                 e.preventDefault();
                 const amt = Number(amount);
                 run(async () => {
@@ -929,26 +929,26 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                   setAmount('');
                 }, kind === 'deposit' ? 'Demande enregistrée : envoyez le numéro de série à votre agent sur WhatsApp.' : 'Demande enregistrée.');
               }}>
-                <div className="grid grid-cols-2 gap-2">
-                  <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${kind === 'deposit' ? 'border-[#157347] bg-[#e7f6ee] text-[#157347]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => { setKind('deposit'); setLastDeposit(null); }}><ArrowDownLeft size={13} className="mr-1.5 inline" /> Dépôt</button>
-                  <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${kind === 'withdrawal' ? 'border-[#b42323] bg-[#fdecec] text-[#b42323]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => { setKind('withdrawal'); setLastDeposit(null); }}><ArrowUpRight size={13} className="mr-1.5 inline" /> Retrait</button>
+                <div className="grid w-full grid-cols-2 gap-2">
+                  <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-center text-[11px] font-bold transition-all duration-150 focus-ring ${kind === 'deposit' ? 'border-[#157347] bg-[#e7f6ee] text-[#157347]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => { setKind('deposit'); setLastDeposit(null); }}><ArrowDownLeft size={13} className="mr-1.5 inline" /> Dépôt</button>
+                  <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-center text-[11px] font-bold transition-all duration-150 focus-ring ${kind === 'withdrawal' ? 'border-[#b42323] bg-[#fdecec] text-[#b42323]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => { setKind('withdrawal'); setLastDeposit(null); }}><ArrowUpRight size={13} className="mr-1.5 inline" /> Retrait</button>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid w-full grid-cols-2 gap-3">
                   {[
                     { id: 'mobile_money', icon: Smartphone, text: 'Mobile Money' },
                     { id: 'bank', icon: Landmark, text: 'Virement bancaire' },
                   ].map(c => (
-                    <button type="button" key={c.id} className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all duration-150 focus-ring ${channel === c.id ? 'border-[#c9a227] bg-[#fdf9ec] shadow-[0_0_0_1px_#c9a227]' : 'border-[#dde5ed] bg-white hover:bg-[#f6f9fc]'}`} onClick={() => setChannel(c.id)} aria-pressed={channel === c.id}>
+                    <button type="button" key={c.id} className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all duration-150 focus-ring ${channel === c.id ? 'border-[#c9a227] bg-[#fdf9ec] shadow-[0_0_0_1px_#c9a227]' : 'border-[#dde5ed] bg-white hover:bg-[#f6f9fc]'}`} onClick={() => setChannel(c.id)} aria-pressed={channel === c.id}>
                       <c.icon size={18} className={channel === c.id ? 'text-[#a4862a]' : 'text-[#8794a5]'} />
                       <span className={`text-[11px] font-bold ${channel === c.id ? 'text-[#0a2f5c]' : 'text-[#5c6b7d]'}`}>{c.text}</span>
                     </button>
                   ))}
                 </div>
-                <label className={label}>Montant en FCFA
+                <label className={`w-full ${label}`}>Montant en FCFA
                   <input className={field} type="number" value={amount} onChange={e => setAmount(e.target.value)} min={kind === 'deposit' ? minDeposit : 1} required placeholder={kind === 'deposit' ? `Min. ${fmt(minDeposit)}` : 'Montant souhaité'} />
                 </label>
                 {kind === 'deposit' && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex w-full flex-wrap justify-center gap-2">
                     {[100000, 250000, 500000, 1000000].map(v => (
                       <button type="button" key={v} className={`cursor-pointer rounded-full border px-3 py-1.5 text-[10px] font-bold transition-colors focus-ring ${Number(amount) === v ? 'border-[#c9a227] bg-[#fdf9ec] text-[#8a6d1a]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => setAmount(String(v))}>{fmt(v)}</button>
                     ))}
