@@ -1,6 +1,6 @@
 import "server-only";
 import { Pool } from "pg";
-import { verifiedUser } from "./auth";
+import { sessionUser } from "./auth";
 import { isUuid, type Identity } from "./onboarding";
 
 let pool: InstanceType<typeof Pool> | undefined;
@@ -73,7 +73,7 @@ export async function connect() {
 }
 
 export async function sessionAccount() {
-  const user = await verifiedUser();
+  const user = await sessionUser();
   if (!user) return null;
   const run = async (queries: (db: typeof sql) => ReturnType<typeof sql>[]) => {
     const client = await connect();
