@@ -348,16 +348,18 @@ CREATE TABLE bvrm.support_request (
 );
 CREATE INDEX support_request_owner ON bvrm.support_request (user_id, created_at DESC);
 
--- Comptes de l'admin (back-office web) : rôle unique « admin ». Mots de passe
--- hachés côté Node (scrypt), lus par bvrm_backoffice, écrits par bvrm_owner
--- uniquement (script scripts/create-staff.cjs).
+-- Annuaire des admins du back-office : identité (e-mail) et mots de passe gérés
+-- par Neon Auth (Better Auth managé) ; l'appartenance à bvrm.staff vaut
+-- privilège admin. Propriétés : nom complet et téléphone. Écritures :
+-- bvrm_backoffice (ajout d'un admin, mise à jour du profil via le contexte
+-- bvrm.staff_email) et bvrm_owner (scripts de migration).
 CREATE TABLE bvrm.staff (
-  email         text PRIMARY KEY
-                CHECK (email = lower(email) AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
-                       AND char_length(email) BETWEEN 5 AND 254),
-  display_name  text NOT NULL CHECK (char_length(display_name) BETWEEN 2 AND 80),
-  password_hash text NOT NULL CHECK (password_hash LIKE 'scrypt$%'),
-  created_at    timestamptz NOT NULL DEFAULT now()
+  email      text PRIMARY KEY
+             CHECK (email = lower(email) AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+                    AND char_length(email) BETWEEN 5 AND 254),
+  full_name  text NOT NULL CHECK (char_length(full_name) BETWEEN 2 AND 80),
+  phone      text CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- -----------------------------------------------------------------------------
@@ -766,6 +768,8 @@ GRANT SELECT ON bvrm.users, bvrm.kyc_case, bvrm.document, bvrm.operation_request
                 bvrm.cash_account, bvrm.cash_ledger_entry, bvrm.holding TO bvrm_backoffice;
 GRANT UPDATE (status) ON bvrm.kyc_case, bvrm.document, bvrm.operation_request,
                          bvrm.support_request TO bvrm_backoffice;
+GRANT INSERT ON bvrm.staff TO bvrm_backoffice;
+GRANT UPDATE (full_name, phone) ON bvrm.staff TO bvrm_backoffice;
 
 -- bvrm_core (fonctions métier uniquement)
 GRANT SELECT ON bvrm.kyc_case, bvrm.cash_account, bvrm.cash_ledger_entry,
@@ -905,8 +909,14 @@ CREATE POLICY support_insert_own ON bvrm.support_request FOR INSERT TO bvrm_runt
 CREATE POLICY support_close_staff ON bvrm.support_request FOR UPDATE TO bvrm_backoffice
   USING (status = 'received') WITH CHECK (status = 'closed');
 
--- staff : comptes admin du back-office ; lecture par bvrm_backoffice uniquement.
+-- staff : annuaire des admins du back-office ; lecture et ajout par
+-- bvrm_backoffice, mise à jour du profil par le titulaire de la session
+-- (contexte bvrm.staff_email) et par bvrm_owner (scripts de migration).
 CREATE POLICY staff_select_staff ON bvrm.staff FOR SELECT TO bvrm_backoffice USING (true);
+CREATE POLICY staff_insert_staff ON bvrm.staff FOR INSERT TO bvrm_backoffice WITH CHECK (true);
+CREATE POLICY staff_update_self ON bvrm.staff FOR UPDATE TO bvrm_backoffice
+  USING (email = nullif(current_setting('bvrm.staff_email', true), ''))
+  WITH CHECK (email = nullif(current_setting('bvrm.staff_email', true), ''));
 
 -- -----------------------------------------------------------------------------
 -- 12. Assertions de sécurité : le script échoue (et s'annule) si l'une est fausse

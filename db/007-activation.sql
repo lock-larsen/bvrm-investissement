@@ -67,16 +67,22 @@ ALTER TABLE bvrm.cash_ledger_entry
     CHECK (reason NOT IN ('opening', 'deposit') OR (available_delta > 0 AND reserved_delta = 0));
 
 -- -----------------------------------------------------------------------------
--- 3. Comptes de l'admin (back-office). Mots de passe hachés côté Node (scrypt) ;
---    lecture réservée à bvrm_backoffice, écriture réservée à bvrm_owner.
+-- 3. Annuaire des admins (back-office). Identité et mots de passe gérés par
+--    Neon Auth ; lecture/écriture du profil réservées à bvrm_backoffice et à
+--    bvrm_owner (scripts de migration). Les bases existantes sont migrées par
+--    db/012-staff-neon-auth.sql.
 -- -----------------------------------------------------------------------------
+-- Annuaire des admins (back-office) : identité et mots de passe gérés par Neon
+-- Auth (Better Auth managé) ; l'appartenance à bvrm.staff vaut privilège admin.
+-- Lecture et ajout par bvrm_backoffice, mise à jour du profil par le titulaire
+-- de la session (contexte bvrm.staff_email), migrations par bvrm_owner.
 CREATE TABLE IF NOT EXISTS bvrm.staff (
-  email         text PRIMARY KEY
-                CHECK (email = lower(email) AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
-                       AND char_length(email) BETWEEN 5 AND 254),
-  display_name  text NOT NULL CHECK (char_length(display_name) BETWEEN 2 AND 80),
-  password_hash text NOT NULL CHECK (password_hash LIKE 'scrypt$%'),
-  created_at    timestamptz NOT NULL DEFAULT now()
+  email      text PRIMARY KEY
+             CHECK (email = lower(email) AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+                    AND char_length(email) BETWEEN 5 AND 254),
+  full_name  text NOT NULL CHECK (char_length(full_name) BETWEEN 2 AND 80),
+  phone      text CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 ALTER TABLE bvrm.staff ENABLE ROW LEVEL SECURITY;

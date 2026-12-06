@@ -1,9 +1,8 @@
 import { readBody, sameOrigin } from '../../../lib/body';
-import {
-  staffRun, runAsStaff, signStaffSession, clearStaffSession,
-  staffEmailFromRequest, verifyStaffPassword,
-} from '../../../lib/staff';
+import { auth, verifiedUser } from '../../../lib/auth';
+import { staffRun, runAsStaff, runAsStaffEmail } from '../../../lib/staff';
 import { sendDepositCreditedEmail } from '../../../lib/email';
+import { isStrongPassword } from '../../../lib/onboarding';
 import { DatabaseUnavailableError } from '../../../lib/db';
 import {
   ordersListQuery, investorOrdersQuery, investorsListQuery, decideOrderQuery,
@@ -15,10 +14,31 @@ const reply = (body: unknown, status = 200, extra: Record<string, string> = {}) 
 const uuid = (value: unknown) =>
   typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : '');
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+
+type StaffAccount = { email: string; full_name: string; phone: string | null };
+
+async function staffAccount(): Promise<StaffAccount | null> {
+  const user = await verifiedUser();
+  if (!user) return null;
+  const email = user.email.trim().toLowerCase();
+  const [[account]] = await staffRun(db =>
+    [db`select email, full_name, phone from bvrm.staff where email = ${email}`]);
+  return (account as StaffAccount | undefined) ?? null;
+}
 
 export async function GET(request: Request) {
-  const email = staffEmailFromRequest(request);
-  if (!email) return reply({ error: 'Connexion admin requise.' }, 401);
+  let me: StaffAccount;
+  try {
+    const user = await verifiedUser();
+    if (!user) return reply({ error: 'Connexion admin requise.' }, 401);
+    me = await staffAccount();
+    if (!me) return reply({ error: 'Ce compte n\u2019est pas administrateur du back-office.' }, 403);
+  } catch (error) {
+    console.error('[back-office] Vérification de session impossible.', error);
+    return reply({ error: 'Back-office temporairement indisponible.' }, 503);
+  }
   const investorId = new URL(request.url).searchParams.get('investor');
   if (investorId) {
     if (!uuid(investorId)) return reply({}, 400);
@@ -69,7 +89,7 @@ export async function GET(request: Request) {
     }
   }
   try {
-    const [requests, kycCases] = await staffRun(db => [
+    const [requests, kycCases, admins] = await staffRun(db => [
       db`select o.id, o.kind, o.amount, o.channel, p.name as provider_name, o.serial_code,
         o.is_activation, o.status, o.created_at, o.credited_at, o.contact_email,
         u.first_name, u.last_name, k.status as kyc_status
@@ -90,6 +110,8 @@ export async function GET(request: Request) {
       where k.status <> 'draft'
       order by (k.status = 'submitted') desc, k.submitted_at desc nulls last
       limit 100`,
+      db`select email, full_name, phone, created_at
+        from bvrm.staff order by created_at desc, email limit 100`,
     ]);
     let orders: unknown[] = [];
     let investors: unknown[] = [];
@@ -107,7 +129,7 @@ export async function GET(request: Request) {
         reason: message(error).replace(/\s+/g, ' ').slice(0, 200) || 'Erreur inconnue.',
       };
     }
-    return reply({ email, requests, kycCases, orders, investors, degraded });
+    return reply({ email: me.email, me, admins, requests, kycCases, orders, investors, degraded });
   } catch (error) {
     console.error('[back-office] Lecture des demandes impossible.', error);
     if (error instanceof DatabaseUnavailableError) return reply({ error: 'Base de données temporairement indisponible.' }, 503);
@@ -124,21 +146,69 @@ export async function POST(request: Request) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({}, 400);
 
   try {
-    if (body.action === 'login') {
-      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const password = typeof body.password === 'string' ? body.password : '';
-      if (!email || !password) return reply({ error: 'E-mail et mot de passe requis.' }, 400);
-      const [[staff]] = await staffRun(db =>
-        [db`select display_name, password_hash from bvrm.staff where email=${email}`]);
-      if (!staff || !verifyStaffPassword(password, staff.password_hash))
-        return reply({ error: 'Identifiants invalides.' }, 401);
-      return reply({ ok: true, name: staff.display_name }, 200, { 'Set-Cookie': signStaffSession(email) });
+    if (body.action === 'update-profile') {
+      const me = await staffAccount();
+      if (!me) return reply({ error: 'Connexion admin requise.' }, 401);
+      const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
+      const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+      if (fullName.length < 2 || fullName.length > 80)
+        return reply({ error: 'Le nom complet doit compter entre 2 et 80 caractères.' }, 400);
+      if (phone && !PHONE_PATTERN.test(phone))
+        return reply({ error: 'Téléphone invalide (format international +XXXXXXXX attendu).' }, 400);
+      const [[updated]] = await runAsStaffEmail(me.email, db =>
+        [db`update bvrm.staff set full_name = ${fullName}, phone = ${phone || null}
+          where email = ${me.email} returning email`]);
+      if (!updated) return reply({ error: 'Profil introuvable.' }, 404);
+      const provider = auth();
+      if (provider) {
+        const { error } = await provider.updateUser({ body: { name: fullName } });
+        if (error) console.error('[back-office] Synchronisation du nom Neon Auth impossible.', error);
+      }
+      return reply({ ok: true, me: { email: me.email, full_name: fullName, phone: phone || null } });
     }
 
-    if (body.action === 'logout') return reply({ ok: true }, 200, { 'Set-Cookie': clearStaffSession() });
+    if (body.action === 'create-admin') {
+      const me = await staffAccount();
+      if (!me) return reply({ error: 'Connexion admin requise.' }, 401);
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
+      const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!email || email.length > 254 || !EMAIL_PATTERN.test(email))
+        return reply({ error: 'Adresse e-mail invalide.' }, 400);
+      if (fullName.length < 2 || fullName.length > 80)
+        return reply({ error: 'Le nom complet doit compter entre 2 et 80 caractères.' }, 400);
+      if (!PHONE_PATTERN.test(phone))
+        return reply({ error: 'Téléphone invalide (format international +XXXXXXXX attendu).' }, 400);
+      if (!isStrongPassword(password))
+        return reply({ error: 'Le mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.' }, 400);
+      const provider = auth();
+      if (!provider) return reply({ error: 'Neon Auth indisponible.' }, 503);
+      const { error } = await provider.admin.createUser({
+        body: { email, password, name: fullName, role: 'admin', data: { emailVerified: true } },
+      });
+      if (error) {
+        console.error('[back-office] Création Neon Auth impossible.', error);
+        const detail = `${(error as { message?: string }).message ?? ''}`;
+        if ((error as { status?: number }).status === 403)
+          return reply({ error: 'Votre compte doit porter le rôle « admin » Neon Auth pour créer des administrateurs.' }, 403);
+        if (/already exists/i.test(detail))
+          return reply({ error: 'Un compte Neon Auth existe déjà avec cet e-mail.' }, 409);
+        return reply({ error: 'Création du compte Neon Auth impossible.' }, 502);
+      }
+      try {
+        await staffRun(db => [db`insert into bvrm.staff (email, full_name, phone)
+          values (${email}, ${fullName}, ${phone})`]);
+      } catch (error) {
+        if ((error as { code?: string }).code === '23505')
+          return reply({ error: 'Cet administrateur est déjà enregistré.' }, 409);
+        throw error;
+      }
+      return reply({ ok: true });
+    }
 
-    const email = staffEmailFromRequest(request);
-    if (!email) return reply({ error: 'Connexion admin requise.' }, 401);
+    const me = await staffAccount();
+    if (!me) return reply({ error: 'Connexion admin requise.' }, 401);
 
     if (body.action === 'credit') {
       if (!uuid(body.id)) return reply({}, 400);
