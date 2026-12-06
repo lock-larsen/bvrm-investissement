@@ -822,13 +822,28 @@ export default function Site({
                   suppressHydrationWarning
                 >
                   {p === "Mon espace" && sessionName
-                    ? sessionName
-                        .split(/[\s'’\-()]+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((word) => word[0])
-                        .join("")
-                        .toUpperCase()
+                    ? [
+                        sessionName
+                          .split(/[\s'’\-()]+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((word) => word[0])
+                          .join("")
+                          .toUpperCase(),
+                      ].map((initials) => (
+                        <span
+                          key={initials}
+                          className="relative inline-flex items-center justify-center"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="animate-avatar-ring flex size-8 items-center justify-center rounded-full border-2 border-[#c9a227] bg-gradient-to-br from-[#0a2f5c] to-[#08284d] text-[11px] font-bold tracking-[0.5px] text-white transition-transform duration-200 hover:scale-110 motion-reduce:animate-none max-[760px]:size-9"
+                          >
+                            {initials}
+                          </span>
+                          <span className="absolute -bottom-0.5 -right-0.5 size-[9px] rounded-full bg-[#2dd17b] shadow-[0_0_7px_#2dd17b90] ring-2 ring-white" />
+                        </span>
+                      ))
                     : p}
                 </button>
               ))}
