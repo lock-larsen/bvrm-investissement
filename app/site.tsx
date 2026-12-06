@@ -38,10 +38,64 @@ import {
 } from "./data";
 import { Button } from "../components/ui/button";
 import { CountNumber } from "../components/count-number";
+
 type Stock = (typeof stocks)[number];
 const composite = { ...stocks[0], ...indices[0], name: "BRVM Composite" };
 const trend = (change: number) =>
-  change > 0 ? "positive" : change < 0 ? "negative" : "";
+  change > 0 ? "text-[#16a34a]" : change < 0 ? "text-[#dc2626]" : "";
+const logoColors = [
+  "bg-[#eaf5ee] text-[#3c9c69]",
+  "bg-[#fff0e5] text-[#ef8a35]",
+  "bg-[#fceced] text-[#bc3548]",
+  "bg-[#e8f1fc] text-[#3973b8]",
+  "bg-[#faf0db] text-[#b3932e]",
+];
+const walletColors: Record<string, string> = {
+  "wallet-orange": "bg-black",
+  "wallet-mtn": "bg-[#ffcc00]",
+  "wallet-moov": "bg-[#ef6900]",
+  "wallet-airtel": "",
+  "wallet-tmoney": "",
+  "wallet-wave": "bg-[#1cb3df]",
+};
+const walletClass = (name: string) =>
+  `block h-[52px] w-[72px] shrink-0 rounded-md object-contain transition duration-200 hover:-translate-y-1 hover:scale-[1.06] hover:shadow-[0_7px_14px_#0a2f5c25] max-[480px]:h-12 max-[480px]:w-16 ${walletColors[name] ?? ""}`;
+const dot = "inline-block size-[5px] rounded-full bg-[#2dd17b] shadow-[0_0_7px_#2dd17b50]";
+const revealClass =
+  "opacity-0 translate-y-6 [transition:opacity_0.5s_ease_var(--reveal-delay,0ms),translate_0.6s_cubic-bezier(0.2,0.7,0.3,1)_var(--reveal-delay,0ms)] data-[visible=true]:opacity-100 data-[visible=true]:translate-y-0 data-[above=true]:-translate-y-6 focus-within:opacity-100 focus-within:translate-y-0 motion-reduce:opacity-100 motion-reduce:translate-y-0 print:opacity-100 print:translate-y-0";
+const eyebrowClass =
+  "mb-3 block text-[8px] font-[750] tracking-[1.6px] text-[#a4862a] max-[760px]:mb-[11px] max-[760px]:text-[7px] max-[760px]:tracking-[1.3px]";
+const h2Class =
+  "text-[32px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[1000px]:text-[28px] max-[760px]:text-[28px] max-[760px]:leading-[1.25]";
+const h3Class =
+  "text-[19px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c]";
+const sectionHeadingClass =
+  "mb-[29px] flex items-end justify-between gap-6 max-[760px]:mb-[23px] max-[760px]:block";
+const sectionHeadingPClass =
+  "mt-[11px] text-[11px] text-[#77818f] max-[760px]:mt-3 max-[760px]:leading-[1.8]";
+const panelClass =
+  "rounded-xl border border-[#e5eaf0] bg-white p-[25px] shadow-[0_4px_25px_#0a2f5c03] print:shadow-none";
+const mutedClass = "my-4 text-[11px] leading-[1.8] text-[#8b98a7]";
+const linkClass =
+  "mt-[23px] flex cursor-pointer items-center gap-[9px] text-[10px] font-bold text-[#0a2f5c] focus-ring disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 hover:[&>svg]:translate-x-[3px] hover:[&>svg]:-translate-y-[2px]";
+const labelClass = "my-[15px] block text-[11px] text-[#52677f]";
+const fieldClass =
+  "mt-[7px] block w-full rounded-md border border-[#e0e7ee] bg-white px-[13px] py-3 text-xs text-[#374151] focus-ring";
+const thClass =
+  "bg-[#f7f9fb] px-[18px] py-[13px] text-[8px] font-semibold tracking-[0.6px] text-[#929dad] max-[760px]:px-[13px] max-[760px]:py-[11px]";
+const thFirstClass = `${thClass} pl-[22px] max-[760px]:pl-[15px]`;
+const tdClass =
+  "border-b border-[#edf1f5] px-[18px] py-3 text-[10px] max-[760px]:px-[13px] max-[760px]:py-[11px]";
+const tdFirstClass = `${tdClass} pl-[22px] max-[760px]:pl-[15px]`;
+const numericClass =
+  "[font-variant-numeric:tabular-nums] text-[11px] font-[650] text-[#29405b]";
+const selectedClass = "bg-[#eef2f7] font-[650] text-[#0a2f5c]";
+const faqListClass = "w-full";
+const faqItemClass = "border-b border-[#e8edf2] first:border-t first:border-[#e8edf2]";
+const faqButtonClass =
+  "flex w-full cursor-pointer items-center justify-between gap-5 py-[18px] text-left text-[11px] font-semibold text-[#334d6b] focus-ring max-[760px]:py-[17px]";
+const faqAnswerClass =
+  "animate-answer-reveal pb-[19px] text-[11px] leading-[1.8] text-[#77818f]";
 const faqs = [
   [
     "Quel montant faut-il pour commencer ?",
@@ -72,9 +126,15 @@ const faqs = [
     "Non. Les actions et obligations comportent un risque de perte en capital. Les performances passées ne préjugent pas des performances futures.",
   ],
 ];
-function Spark({ up = true }: { up?: boolean }) {
+function Spark({
+  up = true,
+  className = "h-[30px] w-[75px]",
+}: {
+  up?: boolean;
+  className?: string;
+}) {
   return (
-    <svg viewBox="0 0 100 35" className="spark" aria-hidden="true">
+    <svg viewBox="0 0 100 35" className={className} aria-hidden="true">
       <path
         d={
           up
@@ -93,11 +153,13 @@ function Chart({
   seed = 0,
   price = composite.price,
   change = composite.change,
+  className = "mt-[11px] block h-auto w-full",
 }: {
   line?: boolean;
   seed?: number;
   price?: number;
   change?: number;
+  className?: string;
 }) {
   const step = price * 0.005;
   const end = 90;
@@ -118,7 +180,7 @@ function Chart({
       Math.round((30 + ((y - top) * 160) / (bottom - top)) * 1000) / 1000;
   return (
     <svg
-      className="chart"
+      className={className}
       viewBox="0 0 640 220"
       role="img"
       aria-label="Graphique illustratif du marché"
@@ -245,31 +307,26 @@ export default function Site({
   }, [notice]);
   useEffect(() => {
     if (reduceMotion || !("IntersectionObserver" in window)) return;
-    // Observe individual content blocks on every route, without hiding navigation.
-    const selector =
-      ".hero-inner,.hero-bottom,main:not(.subpage)>section>.section-heading,.closing,.steps>.step,.advantages>div,.market-box,.chart-layout>div,.payment-grid>.payment-card,.faq-section>div,.final-cta,.subpage>.breadcrumb,.subpage>.eyebrow,.subpage>h1,.subpage>p,.subpage>.section-heading,.subpage>section,.subpage>.panel,.form-layout>div,.account-stats>div,.account-tabs,.account-content,.support-grid>div,.subpage>.faq-list,footer>.footer-top,footer>.footer-bottom";
+    // Observe every block marked data-reveal on every route, without hiding navigation.
     const targets = new Set<HTMLElement>();
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           const target = entry.target as HTMLElement;
-          target.classList.toggle(
-            "is-above",
-            entry.boundingClientRect.bottom <= 0,
-          );
-          target.classList.toggle("is-visible", entry.isIntersecting);
+          target.dataset.above =
+            entry.boundingClientRect.bottom <= 0 ? "true" : "false";
+          target.dataset.visible = entry.isIntersecting ? "true" : "false";
         });
       },
       { threshold: 0, rootMargin: "-24px 0px -24px 0px" },
     );
     const registerTargets = () =>
       document
-        .querySelectorAll<HTMLElement>(selector)
+        .querySelectorAll<HTMLElement>("[data-reveal]")
         .forEach((target, index) => {
           if (targets.has(target)) return;
           targets.add(target);
           target.style.setProperty("--reveal-delay", `${(index % 3) * 60}ms`);
-          target.classList.add("scroll-reveal");
           observer.observe(target);
         });
     registerTargets();
@@ -299,7 +356,8 @@ export default function Site({
       mutations.disconnect();
       observer.disconnect();
       targets.forEach((target) => {
-        target.classList.remove("scroll-reveal", "is-visible", "is-above");
+        delete target.dataset.visible;
+        delete target.dataset.above;
         target.style.removeProperty("--reveal-delay");
       });
     };
@@ -391,35 +449,44 @@ export default function Site({
       setOrderBusy(false);
     }
   }
-  const table = (
-    <section className="market section" id="cotations">
-      <div className="section-heading">
+  const table = (topClass: string) => (
+    <section className={topClass} id="cotations">
+      <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
         <div>
-          <span className="eyebrow">LE MARCHÉ À PORTÉE DE MAIN</span>
-          <h2>Les opportunités de notre région.</h2>
-          <p>Explorez les entreprises qui font avancer l’Afrique de l’Ouest.</p>
+          <span className={eyebrowClass}>LE MARCHÉ À PORTÉE DE MAIN</span>
+          <h2 className={h2Class}>Les opportunités de notre région.</h2>
+          <p className={sectionHeadingPClass}>Explorez les entreprises qui font avancer l’Afrique de l’Ouest.</p>
         </div>
-        <span className="live-pill">
-          <i /> Marché en mouvement
+        <span className="flex items-center gap-2 whitespace-nowrap rounded-[30px] border border-[#dbede2] bg-[#eff8f2] px-[11px] py-1.5 text-[9px] text-[#36865a] max-[760px]:mt-[15px] max-[760px]:inline-flex max-[760px]:text-[8px]">
+          <i className={dot} /> Marché en mouvement
         </span>
       </div>
-      <div className="market-box">
-        <div className="market-tabs">
-          <button className="active">
-            Actions <span>48</span>
+      <div
+        data-reveal
+        className={`${revealClass} overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]`}
+      >
+        <div className="flex h-[53px] items-stretch gap-[26px] border-b border-[#e8edf2] px-[23px] max-[760px]:h-12 max-[760px]:gap-[22px] max-[760px]:px-[15px]">
+          <button className="relative flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#c9a227] after:content-[''] focus-ring">
+            Actions <span className="rounded bg-[#edf1f6] px-[5px] py-px text-[8px]">48</span>
           </button>
-          <button onClick={() => nav("Obligations")}>
+          <button
+            className="relative flex cursor-pointer items-center gap-2 text-[11px] text-[#96a0ad] focus-ring"
+            onClick={() => nav("Obligations")}
+          >
             Obligations <ArrowUpRight size={14} />
           </button>
-          <small>Clôture du {sessionDate}</small>
+          <small className="ml-auto self-center text-[8px] text-[#9aa4b0] max-[760px]:hidden">
+            Clôture du {sessionDate}
+          </small>
         </div>
-        <div className="filters">
-          <label className="search">
+        <div className="flex gap-3 bg-[#fdfefe] px-[22px] py-[18px] max-[760px]:flex-wrap max-[760px]:gap-[9px] max-[760px]:p-[14px]">
+          <label className="flex max-w-[375px] flex-1 items-center gap-[9px] rounded-md border border-[#e5eaf0] bg-white px-3 text-[#9aa5b1] max-[760px]:w-full max-[760px]:max-w-none max-[760px]:flex-none max-[760px]:basis-full">
             <Search size={17} />
             <input
               placeholder="Rechercher une valeur, un code…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              className="w-full border-0 py-[9px] text-[10px] outline-none max-[760px]:text-[11px]"
               suppressHydrationWarning
             />
           </label>
@@ -427,6 +494,7 @@ export default function Site({
             aria-label="Secteur"
             value={sector}
             onChange={(e) => setSector(e.target.value)}
+            className="ml-auto cursor-pointer rounded-md border border-[#e5eaf0] bg-white px-3 py-2 text-[10px] text-[#637185] focus-ring max-[760px]:ml-0 max-[760px]:w-[45%] max-[760px]:flex-1 max-[760px]:p-2 max-[760px]:text-[9px]"
           >
             {["Tous les secteurs", ...new Set(stocks.map((s) => s.sector))].map(
               (s) => (
@@ -438,6 +506,7 @@ export default function Site({
             aria-label="Pays"
             value={country}
             onChange={(e) => setCountry(e.target.value)}
+            className="cursor-pointer rounded-md border border-[#e5eaf0] bg-white px-3 py-2 text-[10px] text-[#637185] focus-ring max-[760px]:w-[45%] max-[760px]:flex-1 max-[760px]:p-2 max-[760px]:text-[9px]"
           >
             {["Tous les pays", ...new Set(stocks.map((s) => s.country))].map(
               (s) => (
@@ -446,17 +515,17 @@ export default function Site({
             )}
           </select>
         </div>
-        <div className="table-scroll">
-          <table>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse whitespace-nowrap text-left">
             <thead>
               <tr>
-                <th>VALEUR</th>
-                <th>SECTEUR</th>
-                <th>DERNIER COURS</th>
-                <th>VARIATION</th>
-                <th>POINTS</th>
-                <th>7 DERNIERS JOURS</th>
-                <th />
+                <th className={thFirstClass}>VALEUR</th>
+                <th className={thClass}>SECTEUR</th>
+                <th className={thClass}>DERNIER COURS</th>
+                <th className={thClass}>VARIATION</th>
+                <th className={thClass}>POINTS</th>
+                <th className={thClass}>7 DERNIERS JOURS</th>
+                <th className={thClass} />
               </tr>
             </thead>
             <tbody>
@@ -464,9 +533,9 @@ export default function Site({
                 .slice(0, page === "Cotations" || all ? 48 : 6)
                 .map((s) => (
                   <tr key={s.code}>
-                    <td>
+                    <td className={tdFirstClass}>
                       <button
-                        className="value-name"
+                        className="flex cursor-pointer items-center gap-[11px] text-left focus-ring"
                         onClick={() => {
                           setSelected(s);
                           document
@@ -474,50 +543,51 @@ export default function Site({
                             ?.scrollIntoView({ behavior: "smooth" });
                         }}
                       >
-                        <span className={"stock-logo logo-" + (s.id % 5)}>
+                        <span
+                          className={`flex size-[30px] items-center justify-center rounded-[7px] text-[10px] font-bold ${logoColors[s.id % 5]}`}
+                        >
                           {s.code.slice(0, 2)}
                         </span>
                         <span>
-                          <b>{s.name}</b>
-                          <small>
-                            {s.code} <span>· {s.country}</span>
+                          <b className="block text-[11px] font-[650] text-[#263f5b]">{s.name}</b>
+                          <small className="mt-[3px] block text-[8px] text-[#98a3b2]">
+                            {s.code} <span className="text-[7px]">· {s.country}</span>
                           </small>
                         </span>
                       </button>
                     </td>
-                    <td>
-                      <span className="sector">{s.sector}</span>
+                    <td className={tdClass}>
+                      <span className="rounded bg-[#f3f5f8] px-[7px] py-1 text-[8px] text-[#8290a0]">{s.sector}</span>
                     </td>
                     <td
-                      className={
-                        "numeric " +
-                        (tick > 0 && s.id % 4 === tick % 4 && s.change !== 0
+                      className={`${tdClass} ${numericClass} ${
+                        tick > 0 && s.id % 4 === tick % 4 && s.change !== 0
                           ? s.change > 0
-                            ? "flash"
-                            : "flash-red"
-                          : "")
-                      }
+                            ? "animate-flash"
+                            : "animate-flash-red"
+                          : ""
+                      }`}
                       key={s.code}
                     >
-                      <CountNumber text={fmt(s.price)} /> <small>FCFA</small>
+                      <CountNumber text={fmt(s.price)} /> <small className="ml-[3px] text-[7px] font-normal text-[#9aa4b0]">FCFA</small>
                     </td>
-                    <td>
-                      <span className={trend(s.change)}>
+                    <td className={tdClass}>
+                      <span className={`${trend(s.change)} ${s.change !== 0 ? "text-[9px]" : ""}`}>
                         <CountNumber text={variation(s.change)} />
                       </span>
                     </td>
-                    <td className={trend(s.change)}>
+                    <td className={`${tdClass} ${trend(s.change)}`}>
                       {s.change > 0 ? "+" : ""}
                       <CountNumber
                         text={fmt(s.price - s.price / (1 + s.change / 100))}
                       />
                     </td>
-                    <td>
-                      <Spark up={s.change >= 0} />
+                    <td className={tdClass}>
+                      <Spark up={s.change >= 0} className="h-[25px] w-[75px]" />
                     </td>
-                    <td>
+                    <td className={tdClass}>
                       <button
-                        className="trade"
+                        className="flex size-[25px] cursor-pointer items-center justify-center rounded-[5px] border border-[#e4eaf0] text-[#8b9bad] hover:bg-[#0a2f5c] hover:text-white focus-ring"
                         onClick={() => trade(s)}
                         aria-label={"Acheter " + s.name}
                       >
@@ -529,17 +599,18 @@ export default function Site({
             </tbody>
           </table>
           {filtered.length === 0 && (
-            <p className="empty">
+            <p className="p-[35px] text-center text-xs text-[#8d9aac] max-[760px]:px-[3px] max-[760px]:py-[25px]">
               Aucune valeur ne correspond à votre recherche.
             </p>
           )}
         </div>
-        <div className="table-footer">
-          <small>
+        <div className="flex items-center justify-between px-[22px] py-[15px] max-[760px]:gap-2.5 max-[760px]:p-[14px]">
+          <small className="text-[8px] text-[#9da7b3] max-[760px]:max-w-[150px] max-[760px]:text-[7px]">
             {Math.min(filtered.length, page === "Cotations" || all ? 48 : 6)}{" "}
             sur {filtered.length} entrées
           </small>
           <button
+            className="flex cursor-pointer items-center gap-2.5 text-[9px] font-bold text-[#0a2f5c] focus-ring max-[760px]:whitespace-nowrap max-[760px]:gap-[5px]"
             onClick={() => {
               if (page === "Cotations") setAll(!all);
               else setAll(!all);
@@ -553,20 +624,25 @@ export default function Site({
     </section>
   );
   const charts = (
-    <section className="section charts-section" id="graphiques">
-      <div className="section-heading">
+    <section className="pt-[76px] max-[760px]:pt-12" id="graphiques">
+      <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
         <div>
-          <span className="eyebrow">PRENEZ DU RECUL</span>
-          <h2>Une vision claire du marché.</h2>
-          <p>
+          <span className={eyebrowClass}>PRENEZ DU RECUL</span>
+          <h2 className={h2Class}>Une vision claire du marché.</h2>
+          <p className={sectionHeadingPClass}>
             Analysez les tendances, prenez vos décisions en toute autonomie.
           </p>
         </div>
-        <span className="outline-label">GRAPHIQUES INTERACTIFS</span>
+        <span className="rounded border border-[#e2e8ef] px-[9px] py-1.5 text-[7px] tracking-[1px] text-[#94a0ae] max-[760px]:hidden">
+          GRAPHIQUES INTERACTIFS
+        </span>
       </div>
-      <div className="chart-layout">
-        <div className="main-chart panel">
-          <div className="chart-title">
+      <div className="grid grid-cols-[1fr_310px] gap-[25px] max-[1000px]:grid-cols-[1fr_270px] max-[760px]:grid-cols-1 max-[760px]:gap-[17px]">
+        <div
+          data-reveal
+          className={`${revealClass} ${panelClass} max-[760px]:p-4`}
+        >
+          <div className="flex items-start justify-between max-[760px]:gap-2.5">
             <div>
               <select
                 value={selected.code}
@@ -576,6 +652,7 @@ export default function Site({
                   )
                 }
                 aria-label="Valeur du graphique"
+                className="max-w-[210px] cursor-pointer border-0 p-0 text-xs font-semibold text-[#0a2f5c] focus-ring max-[760px]:max-w-[180px] max-[760px]:text-[11px]"
               >
                 <option value="COMPOSITE">BRVM Composite</option>
                 {stocks.map((s) => (
@@ -584,32 +661,32 @@ export default function Site({
                   </option>
                 ))}
               </select>
-              <h3>
+              <h3 className="mt-2.5 flex items-center gap-3 text-[27px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[26px]">
                 <CountNumber text={fmt(selected.price)} />{" "}
-                <span className={trend(selected.change)}>
+                <span className={`${trend(selected.change)} text-[9px] tracking-normal`}>
                   <CountNumber text={variation(selected.change)} />
                 </span>
               </h3>
             </div>
-            <div className="chart-switch">
+            <div className="flex rounded-[5px] border border-[#e5eaf0] p-0.5 max-[760px]:p-px">
               <button
-                className={!line ? "selected" : ""}
+                className={`cursor-pointer rounded-[3px] px-2 py-[5px] text-[8px] text-[#8d9baa] focus-ring max-[760px]:p-[5px] max-[760px]:text-[7px] ${!line ? selectedClass : ""}`}
                 onClick={() => setLine(false)}
               >
                 Chandeliers
               </button>
               <button
-                className={line ? "selected" : ""}
+                className={`cursor-pointer rounded-[3px] px-2 py-[5px] text-[8px] text-[#8d9baa] focus-ring max-[760px]:p-[5px] max-[760px]:text-[7px] ${line ? selectedClass : ""}`}
                 onClick={() => setLine(true)}
               >
                 Courbe
               </button>
             </div>
           </div>
-          <div className="periods">
+          <div className="mt-[15px] flex gap-[7px] max-[760px]:gap-[5px]">
             {["1 jour", "1 semaine", "1 mois", "3 mois", "1 an"].map((p) => (
               <button
-                className={period === p ? "selected" : ""}
+                className={`cursor-pointer rounded px-[9px] py-1 text-[8px] text-[#919eae] focus-ring max-[760px]:px-[7px] ${period === p ? selectedClass : ""}`}
                 key={p}
                 onClick={() => setPeriod(p)}
               >
@@ -627,35 +704,38 @@ export default function Site({
               ) + selected.id
             }
           />
-          <div className="chart-caption">
+          <div className="mt-2.5 flex justify-between text-[7px] text-[#a6afbb] max-[760px]:text-[6px]">
             Données de démonstration · {period}{" "}
             <span>Heure d’Abidjan (GMT)</span>
           </div>
         </div>
-        <aside className="insight">
-          <div className="gold-icon">
+        <aside
+          data-reveal
+          className={`${revealClass} relative overflow-hidden rounded-xl border border-[#e6ebf1] bg-[#f4f6fa] p-[28px] max-[760px]:p-6`}
+        >
+          <div className="mb-5 inline-flex rounded-[10px] border border-[#e4d9b7] bg-[#faf6e9] p-[9px] text-[#ab8b2b] max-[760px]:mb-[15px]">
             <ChartNoAxesCombined />
           </div>
-          <h3>
+          <h3 className="text-[20px] font-bold leading-[1.35] tracking-[-0.035em] text-[#0a2f5c]">
             Votre prochaine décision
-            <br />
+            <br className="max-[760px]:hidden" />
             commence ici.
           </h3>
-          <p>
+          <p className="mb-5 mt-3 text-[10px] leading-[1.9] text-[#77818f] max-[760px]:mb-4 max-[760px]:max-w-[320px] max-[760px]:text-[11px]">
             Des outils simples pour comprendre les marchés et investir à votre
             rythme.
           </p>
-          <div>
-            <Check size={16} /> Actions et obligations UEMOA
+          <div className="mt-2.5 flex items-center gap-[9px] text-[9px] text-[#7a899a] max-[760px]:text-[10px]">
+            <Check size={16} className="text-[#b29847]" /> Actions et obligations UEMOA
           </div>
-          <div>
-            <Check size={16} /> Frais transparents :{" "}
+          <div className="mt-2.5 flex items-center gap-[9px] text-[9px] text-[#7a899a] max-[760px]:text-[10px]">
+            <Check size={16} className="text-[#b29847]" /> Frais transparents :{" "}
             <CountNumber text="1,30 %" />
           </div>
-          <div>
-            <Check size={16} /> Vous gardez le contrôle
+          <div className="mt-2.5 flex items-center gap-[9px] text-[9px] text-[#7a899a] max-[760px]:text-[10px]">
+            <Check size={16} className="text-[#b29847]" /> Vous gardez le contrôle
           </div>
-          <Button onClick={() => nav("Ouverture de compte")}>
+          <Button className="mt-[25px] w-full p-3! text-[9px]!">
             Commencer à investir <ArrowUpRight size={17} />
           </Button>
         </aside>
@@ -664,26 +744,28 @@ export default function Site({
   );
   return (
     <>
-      <header>
-        <div className="nav-inner">
+      <header className="fixed inset-x-0 top-0 z-50 h-[88px] border-b border-[#edf0f4] bg-white max-[760px]:h-[70px] print:hidden">
+        <div className="mx-auto flex h-full max-w-[1240px] items-center gap-9 px-[28px] max-[1250px]:gap-6 max-[1000px]:gap-5 max-[760px]:gap-2.5 max-[760px]:px-5">
           <button
-            className="brand"
+            className="flex cursor-pointer items-center gap-2.5 text-left text-[29px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] focus-ring max-[1000px]:text-2xl max-[760px]:gap-2 max-[760px]:text-[20px]"
             onClick={() => nav("Accueil")}
             aria-label="BVRM Investissement accueil"
             suppressHydrationWarning
           >
             <img
-              className="brand-logo"
+              className="block size-16 shrink-0 rounded-full object-contain max-[760px]:size-12"
               src="/logo-bvrm.jpg"
               alt="Logo BVRM Investissement"
               width="64"
               height="64"
             />
-            <span>
-              BVRM<small>INVESTISSEMENT</small>
+            <span className="max-[380px]:hidden">
+              BVRM<small className="mt-[7px] block text-[8px] tracking-[2.3px] max-[760px]:text-[6px] max-[760px]:tracking-[1.7px]">INVESTISSEMENT</small>
             </span>
           </button>
-          <nav className={menu ? "open" : ""}>
+          <nav
+            className={`ml-auto flex h-full items-center gap-[29px] max-[1250px]:gap-[23px] max-[1000px]:gap-[15px] max-[760px]:absolute max-[760px]:left-0 max-[760px]:right-0 max-[760px]:top-[70px] max-[760px]:h-auto max-[760px]:flex-col max-[760px]:items-stretch max-[760px]:gap-0 max-[760px]:bg-white max-[760px]:px-[22px] max-[760px]:py-[15px] max-[760px]:shadow-[0_15px_25px_#0a2f5c15] ${menu ? "max-[760px]:flex" : "max-[760px]:hidden"}`}
+          >
             {[
               "Accueil",
               "Cotations",
@@ -693,7 +775,7 @@ export default function Site({
             ].map((p) => (
               <button
                 key={p}
-                className={page === p ? "nav-active" : ""}
+                className={`relative h-full cursor-pointer text-xs font-semibold focus-ring max-[1000px]:text-[10px] max-[760px]:p-[14px] max-[760px]:text-left max-[760px]:text-[13px] ${page === p ? "text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-4 after:h-[3px] after:bg-[#c9a227] after:content-[''] max-[760px]:after:hidden" : ""}`}
                 onClick={() => nav(p)}
                 suppressHydrationWarning
               >
@@ -702,14 +784,14 @@ export default function Site({
             ))}
           </nav>
           <Button
-            className="nav-cta"
+            className="max-[1000px]:text-[10px] max-[760px]:ml-auto max-[760px]:text-[9px] max-[760px]:px-3 max-[760px]:py-2.5 max-[760px]:gap-2 px-[17px]! py-3! gap-3.5!"
             onClick={() => nav("Ouverture de compte")}
             suppressHydrationWarning
           >
             Ouvrir un compte <ArrowUpRight size={15} />
           </Button>
           <button
-            className="hamburger"
+            className="hidden cursor-pointer p-[7px] focus-ring max-[760px]:block"
             aria-label="Ouvrir le menu"
             onClick={() => setMenu(!menu)}
             suppressHydrationWarning
@@ -718,28 +800,26 @@ export default function Site({
           </button>
         </div>
       </header>
-      <div className="ticker">
-        <div className="clock">
-          <span className="pulse-dot" />
-          {time || "--:--:--"} <small>ABIDJAN</small>
+      <div className="sticky top-[88px] z-40 mt-[88px] flex h-[43px] items-center overflow-hidden border-b border-[#ffffff15] bg-[#08284d] text-[10px] text-white max-[760px]:top-[70px] max-[760px]:mt-[70px] max-[760px]:h-9 print:hidden">
+        <div className="z-[2] flex items-center gap-2 whitespace-nowrap border-r border-[#ffffff20] bg-[#08284d] px-[22px] [font-variant-numeric:tabular-nums] max-[760px]:gap-[5px] max-[760px]:px-3 max-[760px]:text-[9px]">
+          <span className={dot} />
+          {time || "--:--:--"} <small className="text-[8px] text-[#8299b1] max-[760px]:hidden">ABIDJAN</small>
         </div>
-        <div className="ticker-window">
-          <div className="ticker-track">
+        <div className="flex h-full flex-1 items-center overflow-hidden">
+          <div className="flex w-max animate-marquee">
             {[0, 1].map((copy) => (
-              <div className="ticker-group" key={copy}>
+              <div className="flex shrink-0 items-center gap-[35px] pr-[35px] max-[760px]:gap-6" key={copy}>
                 {indices.map((s) => (
-                  <span key={s.code}>
-                    <b>{s.name}</b> {fmt(s.price)}{" "}
-                    <em>{variation(s.change)}</em>
+                  <span key={s.code} className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]">
+                    <b className="text-[10px] max-[760px]:text-[9px]">{s.name}</b> {fmt(s.price)}{" "}
+                    <em className="not-italic text-[#53db94]">{variation(s.change)}</em>
                   </span>
                 ))}
                 {stocks.map((s) => (
-                  <span key={s.code}>
-                    <b>{s.code}</b> {fmt(s.price)}{" "}
+                  <span key={s.code} className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]">
+                    <b className="text-[10px] max-[760px]:text-[9px]">{s.code}</b> {fmt(s.price)}{" "}
                     <em
-                      className={
-                        s.change < 0 ? "down" : s.change === 0 ? "flat" : ""
-                      }
+                      className={`not-italic ${s.change < 0 ? "text-[#ff6e79]" : s.change === 0 ? "" : "text-[#53db94]"}`}
                     >
                       {variation(s.change)}
                     </em>
@@ -749,52 +829,61 @@ export default function Site({
             ))}
           </div>
         </div>
-        <div className="ticker-status">
-          <i /> CLÔTURE
+        <div className="flex h-full items-center gap-[7px] bg-[#08284d] px-5 text-[8px] tracking-[1px] max-[760px]:hidden">
+          <i className={dot} /> CLÔTURE
         </div>
       </div>
       {page === "Accueil" ? (
         <>
-          <section className="hero">
-            <div className="hero-grid" />
-            <div className="hero-inner">
+          <section className="relative overflow-hidden bg-[linear-gradient(112deg,#082544_0%,#0a2f5c_60%,#0c3c6d_100%)] text-white">
+            <div className="absolute inset-0 bg-[linear-gradient(#ffffff03_1px,transparent_1px),linear-gradient(90deg,#ffffff03_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_right,transparent,#000)]" />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute right-[-140px] top-[-250px] h-[900px] w-[700px] rotate-[28deg] rounded-[45%] border border-[#ffffff06]"
+            />
+            <div
+              data-reveal
+              className={`${revealClass} relative z-[1] mx-auto grid max-w-[1240px] grid-cols-[1.12fr_1fr] gap-[75px] px-[28px] pb-[65px] pt-[73px] min-[1450px]:pb-20 min-[1450px]:pt-[88px] max-[1250px]:gap-[50px] max-[1000px]:gap-[35px] max-[760px]:grid-cols-1 max-[760px]:gap-10 max-[760px]:px-[23px] max-[760px]:pb-[61px] max-[760px]:pt-[43px]`}
+            >
               <motion.div
                 initial={reduceMotion ? false : { opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6 }}
-                className="hero-copy"
               >
-                <div className="hero-kicker">
-                  <span /> INVESTIR ICI. CONSTRUIRE DEMAIN.
+                <div className="mb-6 flex items-center gap-[9px] text-[9px] font-bold tracking-[2px] text-[#e0c46c] max-[760px]:mb-[21px] max-[760px]:text-[8px]">
+                  <span className="size-[5px] rounded-full bg-[#c9a227]" /> INVESTIR ICI. CONSTRUIRE DEMAIN.
                 </div>
-                <h1>
+                <h1 className="text-[46px] font-bold leading-[1.17] tracking-[-1.8px] text-white min-[1450px]:text-[52px] max-[1000px]:text-[38px] max-[760px]:text-[40px] max-[760px]:tracking-[-1.6px]">
                   La Bourse régionale
                   <br />
                   des valeurs mobilières,
                   <br />
-                  <span>
+                  <span className="text-[#dfbf60]">
                     accessible depuis
                     <br />
                     votre mobile.
                   </span>
                 </h1>
-                <p>
+                <p className="mt-[23px] max-w-[430px] text-xs leading-[1.95] text-[#b3c2d3] max-[1000px]:text-[11px] max-[760px]:mt-[21px] max-[760px]:max-w-none max-[760px]:leading-[1.9]">
                   BVRM INVESTISSEMENT vous permet d’investir sur les actions et
                   obligations cotées à la BRVM, avec un dépôt initial de{" "}
-                  <strong>
+                  <strong className="font-semibold text-[#e1e8ef]">
                     <CountNumber text="100 000 FCFA" />
                   </strong>{" "}
                   et des recharges possibles dès{" "}
-                  <strong>
+                  <strong className="font-semibold text-[#e1e8ef]">
                     <CountNumber text="10 000 FCFA" />.
                   </strong>
                 </p>
-                <div className="hero-buttons">
-                  <Button onClick={() => nav("Ouverture de compte")}>
+                <div className="mt-[29px] flex items-center gap-[26px] max-[1000px]:gap-4 max-[760px]:mt-6 max-[760px]:gap-[22px]">
+                  <Button
+                    className="max-[760px]:px-[19px] max-[760px]:text-[11px]"
+                    onClick={() => nav("Ouverture de compte")}
+                  >
                     Ouvrir un compte <ArrowUpRight size={18} />
                   </Button>
                   <button
-                    className="text-button"
+                    className="flex cursor-pointer items-center gap-3 text-[11px] text-[#f0f4f8] focus-ring max-[760px]:text-[10px] [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 hover:[&>svg]:translate-x-[3px] hover:[&>svg]:-translate-y-[2px]"
                     onClick={() =>
                       document
                         .getElementById("cotations")
@@ -804,125 +893,139 @@ export default function Site({
                     Explorer le marché <ArrowRight size={17} />
                   </button>
                 </div>
-                <div className="hero-note">
+                <div className="mt-[15px] flex items-center gap-[7px] text-[9px] text-[#91a7be] max-[760px]:items-start max-[760px]:text-[8px]">
                   <ShieldCheck size={15} /> Votre dépôt initial suffit pour
                   investir. Recharges facultatives.
                 </div>
-                <div className="hero-trust">
-                  <span>
-                    <LockKeyhole size={15} /> Ouverture 100 % digitale
+                <div className="mt-[31px] flex gap-[26px] text-[9px] text-[#bdcbd9] max-[760px]:mt-[23px] max-[760px]:gap-5 max-[760px]:text-[8px]">
+                  <span className="flex items-center gap-[7px]">
+                    <LockKeyhole size={15} className="text-[#c9a227]" /> Ouverture 100 % digitale
                   </span>
-                  <span>
-                    <Globe2 size={15} /> 8 pays, un même marché
+                  <span className="flex items-center gap-[7px]">
+                    <Globe2 size={15} className="text-[#c9a227]" /> 8 pays, un même marché
                   </span>
                 </div>
               </motion.div>
               <motion.div
-                className="hero-terminal"
+                className="relative mt-[7px] -rotate-1 self-center rounded-xl border border-[#ffffff36] bg-white text-[#374151] shadow-[0_25px_80px_#0003] max-[1000px]:mr-2.5 max-[760px]:mx-auto max-[760px]:w-[95%] max-[760px]:max-w-[480px]"
                 initial={reduceMotion ? false : { opacity: 0, y: 25 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.15 }}
               >
-                <div className="terminal-head">
-                  <span>
-                    <i /> APERÇU DU MARCHÉ
+                <div className="flex justify-between border-b border-[#e9eef3] px-5 py-4 text-[9px] tracking-[1px] text-[#8593a3]">
+                  <span className="flex items-center gap-[7px]">
+                    <i className={dot} /> APERÇU DU MARCHÉ
                   </span>
-                  <span>
+                  <span className="flex items-center gap-[7px] font-bold text-[#0a2f5c]">
                     BRVM <ArrowUpRight size={14} />
                   </span>
                 </div>
-                <div className="terminal-main">
-                  <div>
-                    <small>BRVM Composite</small>
-                    <span className="terminal-date">INDICE RÉGIONAL</span>
+                <div className="px-[21px] pt-[18px]">
+                  <div className="flex items-center justify-between">
+                    <small className="text-xs text-[#53657b]">BRVM Composite</small>
+                    <span className="text-[7px] tracking-[1px] text-[#97a2af]">INDICE RÉGIONAL</span>
                   </div>
-                  <h2>
+                  <h2 className="mt-[9px] flex items-center gap-3.5 text-[34px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] [font-variant-numeric:tabular-nums] max-[760px]:text-[30px]">
                     <CountNumber text={fmt(composite.price)} />
-                    <span>
+                    <span className="rounded bg-[#ecf8f0] px-2 py-[5px] text-[10px] font-bold tracking-normal text-[#16a34a]">
                       <CountNumber text={variation(composite.change)} />
                     </span>
                   </h2>
-                  <div className="terminal-chart">
-                    <Chart line seed={0} />
+                  <div className="max-[760px]:[&_text]:text-[9px]">
+                    <Chart line seed={0} className="mt-1 h-[143px] w-full [&_text]:text-[8px] max-[760px]:h-[140px]" />
                   </div>
                 </div>
-                <div className="terminal-list">
+                <div className="mx-5 border-t border-[#edf1f5]">
                   {stocks.slice(0, 3).map((s) => (
-                    <div key={s.code}>
-                      <span className="terminal-symbol">
+                    <div key={s.code} className="flex items-center gap-2.5 border-b border-[#edf1f5] py-3">
+                      <span className="flex h-[29px] w-[29px] items-center justify-center rounded-[7px] bg-[#eef3f8] text-xs font-extrabold text-[#0a2f5c]">
                         {s.code.slice(0, 1)}
                       </span>
                       <span>
-                        <b>{s.name}</b>
-                        <small>{s.code}</small>
+                        <b className="text-[11px] text-[#0a2f5c]">{s.name}</b>
+                        <small className="block text-[8px] text-[#99a3af]">{s.code}</small>
                       </span>
-                      <span className="terminal-price" key={s.code}>
+                      <span className="ml-auto text-right text-xs font-bold text-[#0a2f5c]" key={s.code}>
                         <CountNumber text={fmt(s.price)} />
-                        <small className={trend(s.change)}>
+                        <small className={`block ${trend(s.change)}`}>
                           {variation(s.change)}
                         </small>
                       </span>
-                      <Spark up={s.change >= 0} />
+                      <Spark up={s.change >= 0} className="ml-3 h-[30px] w-[55px]" />
                     </div>
                   ))}
                 </div>
-                <div className="terminal-footer">
-                  <i /> Clôture du {sessionDate} <span>FCFA · XOF</span>
+                <div className="flex items-center gap-1.5 px-5 py-3 text-[8px] text-[#94a1b0]">
+                  <i className={dot} /> Clôture du {sessionDate} <span className="ml-auto">FCFA · XOF</span>
                 </div>
-                <div className="floating-tag">
-                  <span>
+                <div className="absolute bottom-[-24px] right-[-23px] flex rotate-1 items-center gap-3 rounded-[9px] border border-[#e8edf2] bg-white px-[18px] py-[13px] text-[10px] font-bold text-[#0a2f5c] shadow-[0_10px_25px_#0002] max-[760px]:bottom-[-20px] max-[760px]:right-[-11px] max-[760px]:px-[13px] max-[760px]:py-[11px] max-[760px]:text-[9px]">
+                  <span className="rounded-full bg-[#faf6e8] p-2 text-[#c9a227]">
                     <ShieldCheck size={22} />
                   </span>
                   <div>
                     Votre avenir prend de la valeur.
-                    <small>Investissez dans votre région.</small>
+                    <small className="mt-0.5 block text-[8px] font-normal text-[#94a1b0]">
+                      Investissez dans votre région.
+                    </small>
                   </div>
                 </div>
               </motion.div>
             </div>
-            <div className="hero-bottom">
-              <span>UN MARCHÉ RÉGIONAL. DES AMBITIONS SANS FRONTIÈRES.</span>
-              <span>
-                Côte d’Ivoire <i /> Sénégal <i /> Bénin <i /> Burkina Faso <i />{" "}
+            <div
+              data-reveal
+              className={`${revealClass} relative mx-auto flex max-w-[1184px] justify-between border-t border-[#ffffff16] py-[19px] text-[8px] tracking-[0.8px] text-[#8fa6bd] max-[1250px]:mx-[35px] max-[760px]:mx-6 max-[760px]:block max-[760px]:py-[18px]`}
+            >
+              <span className="max-[760px]:block max-[760px]:text-[7px] max-[760px]:tracking-[0.8px]">
+                UN MARCHÉ RÉGIONAL. DES AMBITIONS SANS FRONTIÈRES.
+              </span>
+              <span className="flex items-center gap-[13px] text-[9px] tracking-normal max-[760px]:mt-2.5 max-[760px]:gap-2 max-[760px]:text-[8px]">
+                Côte d’Ivoire <i className="size-[3px] rounded-full bg-[#c9a227]" /> Sénégal <i className="size-[3px] rounded-full bg-[#c9a227]" /> Bénin <i className="size-[3px] rounded-full bg-[#c9a227]" /> Burkina Faso <i className="size-[3px] rounded-full bg-[#c9a227]" />{" "}
                 + 4 pays
               </span>
             </div>
           </section>
-          <main>
-            <section className="closing">
-              <div className="closing-label">
-                <span className="calendar-icon" aria-hidden="true">
+          <main className="mx-auto max-w-[1184px] max-[1250px]:mx-[35px] max-[760px]:mx-5">
+            <section
+              data-reveal
+              className={`${revealClass} mt-[27px] grid grid-cols-[repeat(3,minmax(0,1fr))] items-center gap-[25px] rounded-[10px] border border-[#e6ebf0] bg-white px-5 py-[21px] shadow-[0_4px_20px_#0a2f5c03] max-[1250px]:gap-[15px] max-[760px]:mt-[21px] max-[760px]:grid-cols-1 max-[760px]:gap-[18px] max-[760px]:px-4 max-[760px]:py-[18px]`}
+            >
+              <div className="col-span-full flex min-w-[230px] items-center gap-[11px] max-[1250px]:min-w-[210px] max-[760px]:min-w-0 max-[760px]:border-b max-[760px]:border-[#edf1f5] max-[760px]:pb-[14px]">
+                <span aria-hidden className="rounded-[7px] bg-[#f0f4f8] px-[9px] py-1 text-[23px] text-[#0a2f5c]">
                   ▦
                 </span>
-                <b>Cours de clôture officielle du {sessionDate}</b>
+                <b className="text-[11px] text-[#0a2f5c] max-[760px]:text-xs">
+                  Cours de clôture officielle du {sessionDate}
+                </b>
               </div>
               {indices.map((s) => (
-                <div className="closing-stat" key={s.code}>
-                  <small>{s.name}</small>
-                  <b>
+                <div className="block border-l border-[#e9edf2] pl-[22px] max-[1250px]:pl-[15px]" key={s.code}>
+                  <small className="block text-[8px] tracking-[0.5px] text-[#8c98a6]">{s.name}</small>
+                  <b className="mt-[3px] flex items-center gap-2.5 whitespace-nowrap text-[15px] text-[#0a2f5c] max-[1250px]:gap-1.5 max-[1250px]:text-[13px] max-[760px]:mt-[5px] max-[760px]:gap-[11px] max-[760px]:text-[19px]">
                     <CountNumber text={fmt(s.price) + " points"} />
-                    <span className={"closing-change " + trend(s.change)}>
+                    <span
+                      className={`inline-block animate-closing-pulse text-[8px] max-[760px]:text-[9px] ${s.change < 0 ? "text-[#dc2626]" : "text-[#16a34a]"}`}
+                    >
                       {variation(s.change)}
                     </span>
                   </b>
                 </div>
               ))}
             </section>
-            <section className="section steps-section">
-              <div className="section-heading">
+            <section className="pt-[76px] max-[760px]:pt-12">
+              <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
                 <div>
-                  <span className="eyebrow">
+                  <span className={eyebrowClass}>
                     VOTRE PREMIER INVESTISSEMENT, SIMPLEMENT
                   </span>
-                  <h2>Trois étapes. De nouvelles perspectives.</h2>
+                  <h2 className={h2Class}>Trois étapes. De nouvelles perspectives.</h2>
                 </div>
-                <p className="heading-aside">
+                <p className="mt-[11px] text-right text-[10px] text-[#77818f] max-[760px]:hidden">
                   Un parcours pensé pour vous,
                   <br />
                   de l’ouverture à votre premier ordre.
                 </p>
               </div>
-              <div className="steps">
+              <div className="grid grid-cols-3 gap-6 max-[760px]:grid-cols-1 max-[760px]:gap-[13px]">
                 {[
                   {
                     icon: Smartphone,
@@ -943,208 +1046,205 @@ export default function Site({
                     text: "Dès votre solde crédité, achetez et vendez vos titres en toute autonomie.",
                   },
                 ].map((s) => (
-                  <div className="step" key={s.n}>
-                    <div className="step-top">
-                      <span>
+                  <div
+                    data-reveal
+                    className={`${revealClass} rounded-xl border border-[#e5ebf1] bg-[linear-gradient(130deg,#fff,#fbfcfd)] px-[26px] py-[25px] hover:-translate-y-[5px]! hover:border-[#afc4db] hover:shadow-[0_14px_32px_#0a2f5c12] max-[760px]:grid max-[760px]:grid-cols-[48px_1fr] max-[760px]:gap-x-[18px] max-[760px]:px-[21px] max-[760px]:py-[21px]`}
+                    key={s.n}
+                  >
+                    <div className="mb-[23px] flex items-center justify-between max-[760px]:col-start-1 max-[760px]:row-start-1 max-[760px]:row-span-2 max-[760px]:mb-0 max-[760px]:block">
+                      <span className="flex rounded-[10px] bg-[#edf2f7] p-[11px] text-[#0a2f5c] max-[760px]:w-[43px] max-[760px]:p-2.5">
                         <s.icon size={25} />
                       </span>
-                      <small>{s.n}</small>
+                      <small className="text-[28px] font-bold tracking-[-1px] text-[#e5eaf0] max-[760px]:hidden">
+                        {s.n}
+                      </small>
                     </div>
-                    <h3>{s.title}</h3>
-                    <p>{s.text}</p>
+                    <h3 className="mb-[11px] text-base font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:mb-2 max-[760px]:text-[15px]">
+                      {s.title}
+                    </h3>
+                    <p className="max-w-[265px] text-[11px] leading-[1.9] text-[#77818f] max-[760px]:max-w-none max-[760px]:leading-[1.8]">
+                      {s.text}
+                    </p>
                   </div>
                 ))}
               </div>
             </section>
-            <section className="advantages">
-              <div>
-                <ShieldCheck />
+            <section className="mt-8 grid grid-cols-3 gap-[26px] border-y border-[#eaf0f4] px-2.5 py-[23px] max-[1000px]:gap-[15px] max-[760px]:mt-[25px] max-[760px]:grid-cols-1 max-[760px]:gap-5 max-[760px]:px-[7px]">
+              <div data-reveal className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}>
+                <ShieldCheck className="w-[23px] text-[#ac8d30]" />
                 <span>
-                  <b>La confiance, par conception.</b>
-                  <small>Identité vérifiée et opérations contrôlées.</small>
+                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">La confiance, par conception.</b>
+                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">Identité vérifiée et opérations contrôlées.</small>
                 </span>
               </div>
-              <div>
-                <Smartphone />
+              <div data-reveal className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}>
+                <Smartphone className="w-[23px] text-[#ac8d30]" />
                 <span>
-                  <b>Votre marché, dans votre poche.</b>
-                  <small>Une interface simple, pensée pour le mobile.</small>
+                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">Votre marché, dans votre poche.</b>
+                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">Une interface simple, pensée pour le mobile.</small>
                 </span>
               </div>
-              <div>
-                <Globe2 />
+              <div data-reveal className={`${revealClass} flex items-center gap-[13px] max-[760px]:gap-[15px]`}>
+                <Globe2 className="w-[23px] text-[#ac8d30]" />
                 <span>
-                  <b>Investissez près de vos convictions.</b>
-                  <small>Les entreprises de votre région, accessibles.</small>
+                  <b className="block text-[10px] text-[#0a2f5c] max-[760px]:text-[11px]">Investissez près de vos convictions.</b>
+                  <small className="mt-[3px] block text-[9px] text-[#97a1ad] max-[760px]:text-[10px]">Les entreprises de votre région, accessibles.</small>
                 </span>
               </div>
             </section>
-            {table}
+            {table("pt-[76px] max-[760px]:pt-12")}
             {charts}
-            <section className="section payments">
-              <div className="section-heading">
+            <section className="pt-[75px] max-[760px]:pt-12">
+              <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
                 <div>
-                  <span className="eyebrow">VOS HABITUDES, VOTRE LIBERTÉ</span>
-                  <h2>Investir commence avec vos moyens.</h2>
-                  <p>Deux façons simples d’alimenter votre compte.</p>
+                  <span className={eyebrowClass}>VOS HABITUDES, VOTRE LIBERTÉ</span>
+                  <h2 className={h2Class}>Investir commence avec vos moyens.</h2>
+                  <p className={sectionHeadingPClass}>Deux façons simples d’alimenter votre compte.</p>
                 </div>
-                <span className="payment-note">
-                  <ShieldCheck size={17} /> Sécurité à chaque étape
+                <span className="flex items-center gap-[7px] text-[9px] text-[#a2aab5] max-[760px]:hidden">
+                  <ShieldCheck size={17} className="text-[#a88b37]" /> Sécurité à chaque étape
                 </span>
               </div>
-              <div className="payment-grid">
-                <div className="payment-card">
-                  <span className="payment-icon">
+              <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(240px,0.65fr)] gap-6 max-[900px]:grid-cols-1 max-[760px]:gap-[15px]">
+                <div
+                  data-reveal
+                  className={`${revealClass} flex items-start gap-[17px] rounded-xl border border-[#e6ebf1] p-[27px] hover:-translate-y-[5px]! hover:border-[#afc4db] hover:shadow-[0_14px_32px_#0a2f5c12] max-[1000px]:gap-3 max-[1000px]:p-5 max-[760px]:min-h-[146px] max-[760px]:gap-[14px] max-[760px]:px-[18px] max-[760px]:py-[23px]`}
+                >
+                  <span className="flex rounded-[9px] bg-[#f1f4f8] p-[11px] text-[#0a2f5c] max-[760px]:p-[9px]">
                     <Smartphone />
                   </span>
                   <div>
-                    <h3>
-                      Paiement marchand mobile <small>Nouveau</small>
+                    <h3 className="text-sm font-bold leading-[1.2] tracking-[-0.4px] text-[#0a2f5c] max-[760px]:text-[13px]">
+                      Paiement marchand mobile{" "}
+                      <small className="ml-2 inline-block rounded bg-[#f4eed7] px-1.5 py-1 align-middle text-[6px] tracking-normal text-[#a78c30] max-[760px]:ml-1">
+                        Nouveau
+                      </small>
                     </h3>
-                    <p>Votre Mobile Money, au service de vos projets.</p>
+                    <p className="mt-2 text-[10px] text-[#77818f]">Votre Mobile Money, au service de vos projets.</p>
                     <div
-                      className="wallets "
+                      className="mt-5 flex flex-wrap items-center gap-2.5 max-[1000px]:gap-1 max-[760px]:gap-2"
                       aria-label="Moyens de paiement Mobile Money"
                     >
-                      <img
-                        className="wallet-orange"
-                        src="/images/payments/orange-money.png"
-                        alt="Orange Money"
-                        width="440"
-                        height="440"
-                        loading="lazy"
-                      />
-                      <img
-                        className="wallet-mtn"
-                        src="/images/payments/mtn-momo.jpg"
-                        alt="MTN MoMo"
-                        width="512"
-                        height="270"
-                        loading="lazy"
-                      />
-                      <img
-                        className="wallet-moov"
-                        src="/images/payments/moov-money.webp"
-                        alt="Moov Money"
-                        width="512"
-                        height="512"
-                        loading="lazy"
-                      />
-
-                      <img
-                        className="wallet-airtel"
-                        src="/images/payments/airtel-money.jpg"
-                        alt="Airtel Money"
-                        width="512"
-                        height="512"
-                        loading="lazy"
-                      />
-                      <img
-                        className="wallet-tmoney"
-                        src="/images/payments/t-money.jpg"
-                        alt="T-Money"
-                        width="512"
-                        height="512"
-                        loading="lazy"
-                      />
-                      <img
-                        className="wallet-wave"
-                        src="/images/payments/wave.png"
-                        alt="Wave"
-                        width="800"
-                        height="499"
-                        loading="lazy"
-                      />
+                      <img className={walletClass("wallet-orange")} src="/images/payments/orange-money.png" alt="Orange Money" width="440" height="440" loading="lazy" />
+                      <img className={walletClass("wallet-mtn")} src="/images/payments/mtn-momo.jpg" alt="MTN MoMo" width="512" height="270" loading="lazy" />
+                      <img className={walletClass("wallet-moov")} src="/images/payments/moov-money.webp" alt="Moov Money" width="512" height="512" loading="lazy" />
+                      <img className={walletClass("wallet-airtel")} src="/images/payments/airtel-money.jpg" alt="Airtel Money" width="512" height="512" loading="lazy" />
+                      <img className={walletClass("wallet-tmoney")} src="/images/payments/t-money.jpg" alt="T-Money" width="512" height="512" loading="lazy" />
+                      <img className={walletClass("wallet-wave")} src="/images/payments/wave.png" alt="Wave" width="800" height="499" loading="lazy" />
                     </div>
                   </div>
-                  <ArrowUpRight />
+                  <ArrowUpRight className="ml-auto w-4 text-[#a6b0bd]" />
                 </div>
-                <div className="payment-card">
-                  <span className="payment-icon">
+                <div
+                  data-reveal
+                  className={`${revealClass} flex items-start gap-[17px] rounded-xl border border-[#e6ebf1] p-[27px] hover:-translate-y-[5px]! hover:border-[#afc4db] hover:shadow-[0_14px_32px_#0a2f5c12] max-[1000px]:gap-3 max-[1000px]:p-5 max-[760px]:min-h-[146px] max-[760px]:gap-[14px] max-[760px]:px-[18px] max-[760px]:py-[23px]`}
+                >
+                  <span className="flex rounded-[9px] bg-[#f1f4f8] p-[11px] text-[#0a2f5c] max-[760px]:p-[9px]">
                     <Landmark />
                   </span>
                   <div>
-                    <h3>Virement bancaire</h3>
-                    <p>Depuis votre banque en zone UEMOA.</p>
-                    <span className="bank-tag">
+                    <h3 className="text-sm font-bold leading-[1.2] tracking-[-0.4px] text-[#0a2f5c] max-[760px]:text-[13px]">Virement bancaire</h3>
+                    <p className="mt-2 text-[10px] text-[#77818f]">Depuis votre banque en zone UEMOA.</p>
+                    <span className="mt-[23px] inline-block rounded border border-[#e6ebf1] px-2 py-[3px] text-[9px] text-[#8897a8]">
                       8 pays · Une monnaie · Le FCFA
                     </span>
                   </div>
-                  <ArrowUpRight />
+                  <ArrowUpRight className="ml-auto w-4 text-[#a6b0bd]" />
                 </div>
               </div>
             </section>
-            <section className="section faq-section">
-              <div>
-                <span className="eyebrow">ON RÉPOND À VOS QUESTIONS</span>
-                <h2>Avant de vous lancer.</h2>
-                <p>
+            <section className="grid grid-cols-[1fr_1.55fr] gap-[70px] pb-[76px] pt-[76px] max-[760px]:grid-cols-1 max-[760px]:gap-[26px] max-[760px]:pb-[45px] max-[760px]:pt-12">
+              <div data-reveal className={revealClass}>
+                <span className={eyebrowClass}>ON RÉPOND À VOS QUESTIONS</span>
+                <h2 className={h2Class}>Avant de vous lancer.</h2>
+                <p className="mt-[15px] text-[11px] leading-[1.8] text-[#77818f]">
                   Des réponses claires, pour avancer
-                  <br />
+                  <br className="max-[760px]:hidden" />
                   en confiance.
                 </p>
-                <button className="link" onClick={() => nav("Assistance")}>
+                <button className={linkClass} onClick={() => nav("Assistance")}>
                   Parlons de votre projet <ArrowUpRight size={16} />
                 </button>
               </div>
-              <div className="faq-list">
+              <div data-reveal className={`${revealClass} ${faqListClass}`}>
                 {faqs.map(([q, a], i) => (
-                  <div key={q}>
+                  <div key={q} className={faqItemClass}>
                     <button
+                      className={faqButtonClass}
                       onClick={() => setFaq(faq === i ? -1 : i)}
                       aria-expanded={faq === i}
                     >
                       {q}
-                      <span>{faq === i ? "−" : "+"}</span>
+                      <span className="text-[18px] text-[#9aa7b5]">{faq === i ? "−" : "+"}</span>
                     </button>
-                    {faq === i && <p>{a}</p>}
+                    {faq === i && <p className={faqAnswerClass}>{a}</p>}
                   </div>
                 ))}
               </div>
             </section>
-            <section className="final-cta">
-              <div className="cta-orbit" />
-              <span className="eyebrow">VOTRE AVENIR PREND DE LA VALEUR</span>
-              <h2>
+            <section
+              data-reveal
+              className={`${revealClass} relative mb-14 overflow-hidden rounded-xl bg-[#0a2f5c] p-12 text-center text-white max-[760px]:mb-[38px] max-[760px]:px-[19px] max-[760px]:py-9`}
+            >
+              <div className="pointer-events-none absolute inset-[-160px_-100px] rotate-[-20deg] rounded-[50%] border border-[#ffffff0c]" />
+              <span className="mb-3 block text-[8px] font-[750] tracking-[1.6px] text-[#d0b45e] max-[760px]:mb-[11px] max-[760px]:text-[7px] max-[760px]:tracking-[1.3px]">
+                VOTRE AVENIR PREND DE LA VALEUR
+              </span>
+              <h2 className="text-[37px] font-bold leading-[1.2] tracking-[-0.035em] text-white max-[760px]:text-[31px]">
                 Votre région a du potentiel.
                 <br />
                 Vous aussi.
               </h2>
-              <p>
+              <p className="mb-[22px] mt-[17px] text-[11px] text-[#b2c2d3] max-[760px]:leading-[1.8]">
                 Commencez à investir avec 100 000 FCFA. Le prochain pas vous
                 appartient.
               </p>
               <Button onClick={() => nav("Ouverture de compte")}>
                 Ouvrir mon compte <ArrowUpRight size={17} />
               </Button>
-              <small>
+              <small className="mt-[15px] block text-[8px] text-[#91a7bf] max-[760px]:text-[7px]">
                 100 % digital · Sans recharge obligatoire · Frais transparents
               </small>
             </section>
           </main>
         </>
       ) : (
-        <main className={page === "Mon espace" ? "max-w-none p-0" : "subpage"}>
-          {page !== "Mon espace" && <div className="breadcrumb">
-            <button onClick={() => nav("Accueil")} suppressHydrationWarning>Accueil</button>
-            <ChevronRight size={14} />
-            {page}
-          </div>}
+        <main
+          className={
+            page === "Mon espace"
+              ? "p-0"
+              : "mx-auto min-h-[70vh] max-w-[1184px] pb-20 pt-[35px] max-[1250px]:mx-[35px] max-[760px]:mx-5 max-[760px]:pb-[45px] max-[760px]:pt-6"
+          }
+        >
+          {page !== "Mon espace" && (
+            <div
+              data-reveal
+              className={`${revealClass} mb-[35px] flex items-center gap-2.5 text-[10px] text-[#97a4b2] max-[760px]:mb-[26px] print:hidden`}
+            >
+              <button className="cursor-pointer focus-ring" onClick={() => nav("Accueil")} suppressHydrationWarning>
+                Accueil
+              </button>
+              <ChevronRight size={14} />
+              {page}
+            </div>
+          )}
           {page === "Cotations" ? (
             <>
-              {table}
+              {table("pt-0")}
               {charts}
             </>
           ) : page === "Obligations" ? (
             <>
-              <span className="eyebrow">INVESTIR SUR LA DURÉE</span>
-              <h1>Les obligations, une autre perspective.</h1>
-              <p>
+              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>INVESTIR SUR LA DURÉE</span>
+              <h1 data-reveal className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}>
+                Les obligations, une autre perspective.
+              </h1>
+              <p data-reveal className={`${revealClass} mb-[30px] text-[#77818f]`}>
                 Explorez la dette des États et entreprises de la région. Les
                 rendements affichés sont illustratifs et ne sont pas garantis.
               </p>
-              <div className="market-box table-scroll">
-                <table>
+              <div className="mt-[30px] overflow-x-auto rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]">
+                <table className="w-full border-collapse whitespace-nowrap text-left">
                   <thead>
                     <tr>
                       {[
@@ -1155,22 +1255,24 @@ export default function Site({
                         "RENDEMENT INDICATIF",
                         "",
                       ].map((x, i) => (
-                        <th key={i}>{x}</th>
+                        <th key={i} className={i === 0 ? thFirstClass : thClass}>
+                          {x}
+                        </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {bonds.map((b) => (
                       <tr key={b.code}>
-                        <td>
+                        <td className={tdFirstClass}>
                           <b>{b.name}</b>
-                          <small className="block">{b.code}</small>
+                          <small className="block text-[9px] text-[#9aa6b4]">{b.code}</small>
                         </td>
-                        <td>{b.maturity}</td>
-                        <td>{percent(b.coupon)}</td>
-                        <td>{fmt(b.price)} FCFA</td>
-                        <td>—</td>
-                        <td>
+                        <td className={tdClass}>{b.maturity}</td>
+                        <td className={tdClass}>{percent(b.coupon)}</td>
+                        <td className={tdClass}>{fmt(b.price)} FCFA</td>
+                        <td className={tdClass}>—</td>
+                        <td className={tdClass}>
                           <Button
                             onClick={() =>
                               trade({ ...stocks[0], ...b, change: 0 })
@@ -1184,7 +1286,7 @@ export default function Site({
                   </tbody>
                 </table>
               </div>
-              <p className="muted">
+              <p className={mutedClass}>
                 Achat et vente autonomes dès le solde crédité · Frais totaux :
                 1,30 % · Risque de crédit et de perte en capital.
               </p>
@@ -1197,29 +1299,31 @@ export default function Site({
             <Dashboard instrument={instrument} />
           ) : page === "À propos" ? (
             <>
-              <span className="eyebrow">INVESTIR ICI. CONSTRUIRE DEMAIN.</span>
-              <h1>Votre avenir prend de la valeur.</h1>
-              <div className="prose panel">
-                <h2>Un pont entre vos projets et votre région.</h2>
-                <p>
+              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>INVESTIR ICI. CONSTRUIRE DEMAIN.</span>
+              <h1 data-reveal className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}>
+                Votre avenir prend de la valeur.
+              </h1>
+              <div data-reveal className={`${revealClass} ${panelClass} mt-[35px] max-w-[800px]`}>
+                <h2 className={h2Class}>Un pont entre vos projets et votre région.</h2>
+                <p className="my-5 leading-[1.9] text-[#77818f]">
                   BVRM INVESTISSEMENT a pour vocation de rendre les actions et
                   obligations de la BRVM accessibles aux particuliers de la zone
                   UEMOA et à la diaspora. Une expérience digitale, des moyens de
                   paiement locaux et des frais lisibles accompagnent chaque
                   étape.
                 </p>
-                <p>
+                <p className="my-5 leading-[1.9] text-[#77818f]">
                   Notre approche : simplicité, accessibilité et sécurité. Vous
                   décidez de vos investissements, avec une information claire
                   sur les risques.
                 </p>
-                <p className="muted">
+                <p className={`${mutedClass} leading-[1.9]`}>
                   Prototype de présentation. Le statut de SGI, l’agrément et
                   l’adhésion à la BRVM doivent être documentés et vérifiés avant
                   mise en service.
                 </p>
-                <h3>Le marché régional, dans votre poche.</h3>
-                <p>
+                <h3 className={h3Class}>Le marché régional, dans votre poche.</h3>
+                <p className="my-5 leading-[1.9] text-[#77818f]">
                   Découvrez les valeurs, suivez votre portefeuille et préparez
                   vos ordres depuis votre mobile. Une interface web adaptée à
                   votre écran, sans installation.
@@ -1231,16 +1335,20 @@ export default function Site({
             </>
           ) : (
             <>
-              <span className="eyebrow">NOUS SOMMES À VOS CÔTÉS</span>
-              <h1>Une question ? Parlons-en.</h1>
-              <p>
+              <span data-reveal className={`${revealClass} ${eyebrowClass}`}>NOUS SOMMES À VOS CÔTÉS</span>
+              <h1 data-reveal className={`${revealClass} mb-[18px] text-[42px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[33px]`}>
+                Une question ? Parlons-en.
+              </h1>
+              <p data-reveal className={`${revealClass} mb-[30px] text-[#77818f]`}>
                 Une équipe à votre écoute, une réponse sous 24 heures ouvrées.
               </p>
-              <div className="support-grid">
-                <div className="panel">
-                  <MessageCircle size={35} />
-                  <h2>Assistance WhatsApp</h2>
-                  <p>
+              <div className="mt-[35px] mb-[50px] grid grid-cols-2 gap-[30px] max-[760px]:grid-cols-1 max-[760px]:gap-[18px]">
+                <div data-reveal className={`${revealClass} ${panelClass}`}>
+                  <MessageCircle size={35} className="text-[#c9a227]" />
+                  <h2 className="my-5 text-[25px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c]">
+                    Assistance WhatsApp
+                  </h2>
+                  <p className="mb-[25px] text-[#77818f]">
                     Le canal officiel vous accompagne pour votre compte, vos
                     documents et vos opérations.
                   </p>
@@ -1254,8 +1362,8 @@ export default function Site({
                     Contacter l’assistance <ArrowUpRight size={16} />
                   </Button>
                 </div>
-                <div className="panel">
-                  <h2>Écrivez-nous</h2>
+                <div data-reveal className={`${revealClass} ${panelClass}`}>
+                  <h2 className="my-5 text-[25px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c]">Écrivez-nous</h2>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1264,20 +1372,22 @@ export default function Site({
                       );
                     }}
                   >
-                    <label>
+                    <label className={labelClass}>
                       Votre e-mail
                       <input
                         type="email"
                         required
                         placeholder="vous@exemple.com"
+                        className={fieldClass}
                         suppressHydrationWarning
                       />
                     </label>
-                    <label>
+                    <label className={labelClass}>
                       Votre question
                       <textarea
                         required
                         placeholder="Comment pouvons-nous vous aider ?"
+                        className={fieldClass}
                       />
                     </label>
                     <Button>
@@ -1286,14 +1396,14 @@ export default function Site({
                   </form>
                 </div>
               </div>
-              <div className="faq-list">
+              <div data-reveal className={`${revealClass} ${faqListClass}`}>
                 {faqs.map(([q, a], i) => (
-                  <div key={q}>
-                    <button onClick={() => setFaq(faq === i ? -1 : i)}>
+                  <div key={q} className={faqItemClass}>
+                    <button className={faqButtonClass} onClick={() => setFaq(faq === i ? -1 : i)}>
                       {q}
-                      <ChevronDown size={17} />
+                      <ChevronDown size={17} className="text-[#9aa7b5]" />
                     </button>
-                    {faq === i && <p>{a}</p>}
+                    {faq === i && <p className={faqAnswerClass}>{a}</p>}
                   </div>
                 ))}
               </div>
@@ -1301,33 +1411,37 @@ export default function Site({
           )}
         </main>
       )}
-      <footer>
-        <div className="footer-top">
-          <button className="brand" onClick={() => nav("Accueil")} suppressHydrationWarning>
+      <footer className="mx-auto max-w-[1184px] border-t border-[#e8edf3] pb-[23px] pt-[30px] max-[1250px]:mx-[35px] max-[760px]:mx-5 print:hidden">
+        <div data-reveal className={`${revealClass} flex items-center gap-[29px] max-[760px]:flex-wrap max-[760px]:gap-5`}>
+          <button
+            className="flex cursor-pointer items-center gap-2.5 text-left text-[23px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] focus-ring"
+            onClick={() => nav("Accueil")}
+            suppressHydrationWarning
+          >
             <img
-              className="brand-logo"
+              className="block size-[58px] shrink-0 rounded-full object-contain max-[760px]:size-[52px]"
               src="/logo-bvrm.jpg"
               alt="Logo BVRM Investissement"
               width="64"
               height="64"
             />
             <span>
-              BVRM<small>INVESTISSEMENT</small>
+              BVRM<small className="mt-[7px] block text-[6px] tracking-[2.3px]">INVESTISSEMENT</small>
             </span>
           </button>
-          <p>Investir ici. Construire demain.</p>
-          <div>
-            <button onClick={() => nav("À propos")} suppressHydrationWarning>À propos</button>
-            <button onClick={() => window.location.assign("/espace#releves")} suppressHydrationWarning>
+          <p className="text-[10px] text-[#77818f] max-[760px]:text-[9px]">Investir ici. Construire demain.</p>
+          <div className="ml-auto flex gap-[25px] text-[9px] text-[#6d7b8f] max-[760px]:ml-0 max-[760px]:w-full max-[760px]:gap-5 max-[760px]:text-[8px]">
+            <button className="cursor-pointer focus-ring" onClick={() => nav("À propos")} suppressHydrationWarning>À propos</button>
+            <button className="cursor-pointer focus-ring" onClick={() => window.location.assign("/espace#releves")} suppressHydrationWarning>
               Relevés et attestations
             </button>
-            <button onClick={() => nav("Assistance")} suppressHydrationWarning>Assistance</button>
-            <button onClick={() => window.location.assign("/back-office")} suppressHydrationWarning>
+            <button className="cursor-pointer focus-ring" onClick={() => nav("Assistance")} suppressHydrationWarning>Assistance</button>
+            <button className="cursor-pointer focus-ring" onClick={() => window.location.assign("/back-office")} suppressHydrationWarning>
               Espace administrateur
             </button>
           </div>
         </div>
-        <div className="footer-bottom">
+        <div data-reveal className={`${revealClass} mt-[30px] flex justify-between border-t border-[#edf1f5] pt-[17px] text-[7px] text-[#a3adba] max-[760px]:mt-[23px] max-[760px]:flex-col max-[760px]:gap-[9px]`}>
           <span>© {new Date().getFullYear()} BVRM INVESTISSEMENT</span>
           <span>
             Les investissements comportent un risque de perte en capital.
@@ -1336,7 +1450,7 @@ export default function Site({
         </div>
       </footer>
       <button
-        className="floating-support"
+        className="fixed bottom-[25px] right-[25px] z-[45] flex size-12 cursor-pointer items-center justify-center rounded-full border border-[#ffffff50] bg-[#0a2f5c] text-white shadow-[0_5px_20px_#0a2f5c30] focus-ring max-[760px]:bottom-[17px] max-[760px]:right-[17px] max-[760px]:size-[43px] print:hidden"
         aria-label="Assistance"
         onClick={() => nav("Assistance")}
         suppressHydrationWarning
@@ -1344,31 +1458,36 @@ export default function Site({
         <MessageCircle size={23} />
       </button>
       {notice && (
-        <div className="toast" role="status">
+        <div
+          role="status"
+          className="fixed bottom-[25px] left-1/2 z-[100] flex w-[90%] max-w-[620px] -translate-x-1/2 items-center gap-3 rounded-[10px] border border-[#dbe5ee] bg-white px-[22px] py-[19px] text-xs text-[#0a2f5c] shadow-[0_10px_50px_#0a2f5c30] max-[760px]:bottom-5 max-[760px]:p-4 max-[760px]:text-[11px]"
+        >
           <ShieldCheck size={20} />
           {notice}
-          <button onClick={() => setNotice("")} aria-label="Fermer">
+          <button className="ml-auto cursor-pointer focus-ring" onClick={() => setNotice("")} aria-label="Fermer">
             <X size={17} />
           </button>
         </div>
       )}
       <Dialog.Root open={modal} onOpenChange={setModal}>
         <Dialog.Portal>
-          <Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content className="dialog-content">
-            <Dialog.Close className="dialog-close" aria-label="Fermer">
+          <Dialog.Overlay className="fixed inset-0 z-[90] bg-[#062344aa] backdrop-blur-[5px]" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[95] max-h-[92vh] w-[460px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-[14px] bg-white p-8 shadow-[0_20px_100px_#0003] max-[760px]:px-[23px] max-[760px]:py-[28px]">
+            <Dialog.Close className="absolute right-4 top-4 cursor-pointer text-[#8e9bad] focus-ring" aria-label="Fermer">
               <X />
             </Dialog.Close>
-            <span className="eyebrow">ORDRE DE DÉMONSTRATION</span>
-            <Dialog.Title>{selected.name}</Dialog.Title>
-            <Dialog.Description>
+            <span className={eyebrowClass}>ORDRE DE DÉMONSTRATION</span>
+            <Dialog.Title className="mb-2 text-[25px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[23px]">
+              {selected.name}
+            </Dialog.Title>
+            <Dialog.Description className="text-[11px] text-[#77818f]">
               {selected.code} · <CountNumber text={fmt(selected.price)} /> FCFA
               par titre
             </Dialog.Description>
-            <div className="order-side">
+            <div className="my-[25px] flex gap-2.5">
               {["Acheter", "Vendre"].map((x) => (
                 <button
-                  className={action === x ? "selected" : ""}
+                  className={`w-1/2 cursor-pointer rounded-md border border-[#e5eaf0] p-2.5 focus-ring ${action === x ? selectedClass : ""}`}
                   onClick={() => setAction(x)}
                   key={x}
                 >
@@ -1376,61 +1495,65 @@ export default function Site({
                 </button>
               ))}
             </div>
-            <label>
+            <label className={labelClass}>
               Quantité
               <input
                 type="number"
                 min="1"
                 value={qty}
+                className={fieldClass}
                 suppressHydrationWarning
                 onChange={(e) => setQty(Math.max(1, Number(e.target.value)))}
               />
             </label>
-            <label>
+            <label className={labelClass}>
               Type d’ordre
               <select
                 value={orderType}
                 onChange={(e) => setOrderType(e.target.value)}
+                className={fieldClass}
               >
                 <option>Au marché</option>
                 <option>À cours limité</option>
               </select>
             </label>
             {orderType === "À cours limité" && (
-              <label>
+              <label className={labelClass}>
                 Cours limite (FCFA)
                 <input
                   type="number"
                   min="1"
                   required
+                  className={fieldClass}
                   suppressHydrationWarning
                   value={limit}
                   onChange={(e) => setLimit(Number(e.target.value))}
                 />
               </label>
             )}
-            <div className="order-summary">
-              <div>
+            <div className="rounded-lg bg-[#f5f7fa] p-[18px] text-[11px]">
+              <div className="my-2 flex justify-between gap-[15px]">
                 Montant brut <b>{fmt(total)} FCFA</b>
               </div>
-              <div>
+              <div className="my-2 flex justify-between gap-[15px]">
                 Courtage · 1 % <span>{fmt(total * 0.01)} FCFA</span>
               </div>
-              <div>
+              <div className="my-2 flex justify-between gap-[15px]">
                 Commissions de marché · 0,30 %{" "}
                 <span>{fmt(total * 0.003)} FCFA</span>
               </div>
-              <div className="order-total">
+              <div className="my-2 flex justify-between gap-[15px] border-t border-[#dce4ed] pt-3 text-[#0a2f5c]">
                 Total {action === "Acheter" ? "à débiter" : "net estimé"}{" "}
                 <b>
                   {fmt(action === "Acheter" ? total + fees : total - fees)} FCFA
                 </b>
               </div>
             </div>
-            <p className="muted">
+            <p className={mutedClass}>
               Frais totaux : 1,30 %. Aucun ordre réel n’est transmis.
             </p>
             <Button
+              className="mt-[14px] w-full"
               disabled={
                 orderBusy ||
                 !qty ||
