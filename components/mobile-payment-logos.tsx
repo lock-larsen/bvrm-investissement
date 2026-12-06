@@ -6,6 +6,7 @@ export default function MobilePaymentLogos() {
     { className: '', src: '/images/payments/airtel-money.jpg', alt: 'Airtel Money', width: 512, height: 512 },
     { className: '', src: '/images/payments/t-money.jpg', alt: 'T-Money', width: 512, height: 512 },
     { className: 'bg-[#1cb3df]', src: '/images/payments/wave.png', alt: 'Wave', width: 800, height: 499 },
+    { className: 'bg-[#00a54f]', src: '/images/payments/m-pesa.jpg', alt: 'M-Pesa', width: 512, height: 512 },
   ];
   return (
     <section className="mt-[27px]" aria-label="Moyens de paiement mobile">
