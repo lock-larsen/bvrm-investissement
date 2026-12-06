@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, CircleAlert, CircleCheck, Eye, EyeOff, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, CircleAlert, CircleCheck, Eye, EyeOff, Loader2, ShieldCheck, X } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import MobilePaymentLogos from '../components/mobile-payment-logos';
 import { authRequest, authSession } from './account-client';
@@ -26,6 +26,7 @@ export default function LoginForm() {
   const [toast, setToast] = useState('');
   const [toastError, setToastError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   function feedback(info: string, isError = false) { setMessage(info); setToast(info); setToastError(isError); }
   function change(next: Mode, info = '') { setMode(next); if (info) feedback(info); else setMessage(''); }
@@ -41,6 +42,7 @@ export default function LoginForm() {
     const password = String(values.get('password') ?? '');
     const otp = String(values.get('otp') ?? '');
     setBusy(true); setMessage(''); setToast('');
+    let opening = false;
     try {
       if (mode === 'login') {
         const result = await authRequest('sign-in/email', { email: address, password });
@@ -57,6 +59,8 @@ export default function LoginForm() {
             return;
           }
           feedback('Connexion réussie. Ouverture de votre espace…');
+          opening = true;
+          setRedirecting(true);
           await new Promise((resolve) => window.setTimeout(resolve, 1000));
           window.location.assign('/espace');
           return;
@@ -82,7 +86,7 @@ export default function LoginForm() {
         change('login', 'Mot de passe réinitialisé. Reconnectez-vous.');
       }
     } catch { feedback('Service temporairement indisponible. Réessayez dans un instant.', true); }
-    finally { setBusy(false); }
+    finally { if (!opening) setBusy(false); }
   }
   async function resend() {
     setBusy(true);
@@ -104,7 +108,10 @@ export default function LoginForm() {
         {(mode === 'verify' || mode === 'reset') && <label className={labelClass}>Code reçu par e-mail<input className={fieldClass} name="otp" required pattern="[0-9]{6}" inputMode="numeric" autoComplete="one-time-code" maxLength={6} suppressHydrationWarning /></label>}
         {(mode === 'login' || mode === 'reset') && <label className={labelClass}>{mode === 'reset' ? 'Nouveau mot de passe' : 'Mot de passe'}<div className="relative flex items-center"><input className={`${fieldClass} pr-12`} type={showPassword ? 'text' : 'password'} name="password" required minLength={mode === 'reset' ? 8 : undefined} maxLength={128} aria-describedby={mode === 'reset' ? 'reset-password-requirements' : undefined} autoComplete={mode === 'reset' ? 'new-password' : 'current-password'} suppressHydrationWarning /><button type="button" className={toggleClass} onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} suppressHydrationWarning>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>}
         {message && <p className={toastError ? 'rounded-md border border-[#f1c4bf] bg-[#fff7f6] px-3 py-2.5 text-xs text-[#b42318]' : mutedClass} role={toastError ? 'alert' : 'status'}>{message}</p>}
-        <Button type="submit" disabled={busy} suppressHydrationWarning>{busy ? 'Patientez…' : labels[mode]} <ArrowRight size={16} /></Button>
+        <Button type="submit" disabled={busy || redirecting} suppressHydrationWarning>
+          {busy || redirecting ? (redirecting ? 'Ouverture de votre espace…' : 'Patientez…') : labels[mode]}
+          {busy || redirecting ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />}
+        </Button>
       </form>
       {mode === 'verify' && <button type="button" className={linkClass} disabled={busy || !email} onClick={resend} suppressHydrationWarning>Renvoyer le code</button>}
       {(mode === 'login' || mode === 'reset') && <button type="button" className={linkClass} disabled={busy} onClick={() => change('forgot')} suppressHydrationWarning>{mode === 'reset' ? 'Demander un autre code' : 'Mot de passe oublié'}</button>}
