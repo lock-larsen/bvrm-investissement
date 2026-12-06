@@ -1,7 +1,11 @@
 -- =============================================================================
 -- BVRM — 009-payment-methods.sql : opérateurs Mobile Money et banques (référentiel)
 -- À exécuter APRÈS db.sql, migration.sql, 007-activation.sql et 008-kyc-document-sync.sql,
--- avec le rôle bvrm_owner. Rejouable.
+-- avec le rôle bvrm_owner (ou un rôle membre de bvrm_owner). Rejouable.
+--
+-- Dans l'éditeur SQL Neon, la connexion utilise le rôle par défaut du projet :
+-- vérifier avec « SELECT current_user; ». Si ce n'est pas bvrm_owner, exécuter
+-- « SET ROLE bvrm_owner; » d'abord (ou se connecter avec le rôle bvrm_owner).
 --
 -- Objectif :
 --   1. Référentiel bvrm.payment_provider : opérateurs Mobile Money (cf. section
@@ -19,7 +23,7 @@ BEGIN;
 
 DO $$
 BEGIN
-  IF current_user <> 'bvrm_owner' THEN
+  IF current_user <> 'bvrm_owner' AND NOT pg_has_role(current_user, 'bvrm_owner', 'member') THEN
     RAISE EXCEPTION 'Exécutez ce script avec le rôle bvrm_owner (rôle courant : %).', current_user;
   END IF;
   IF to_regclass('bvrm.operation_request') IS NULL THEN
@@ -29,6 +33,8 @@ END $$;
 
 -- -----------------------------------------------------------------------------
 -- 1. Référentiel des moyens de paiement.
+--    La politique payment_provider_manage rend la table administrable par
+--    bvrm_owner malgré FORCE ROW LEVEL SECURITY (rejeu du seed compris).
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS bvrm.payment_provider (
   slug       text PRIMARY KEY,
@@ -47,6 +53,10 @@ ALTER TABLE bvrm.payment_provider FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS payment_provider_read ON bvrm.payment_provider;
 CREATE POLICY payment_provider_read ON bvrm.payment_provider
   FOR SELECT TO bvrm_runtime, bvrm_core, bvrm_backoffice USING (true);
+
+DROP POLICY IF EXISTS payment_provider_manage ON bvrm.payment_provider;
+CREATE POLICY payment_provider_manage ON bvrm.payment_provider
+  FOR ALL TO bvrm_owner USING (true) WITH CHECK (true);
 
 GRANT SELECT ON bvrm.payment_provider TO bvrm_runtime, bvrm_core, bvrm_backoffice;
 
