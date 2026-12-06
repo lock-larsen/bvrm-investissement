@@ -16,6 +16,7 @@ import {
   Copy,
   Download,
   Eye,
+  FileSpreadsheet,
   FileText,
   FolderOpen,
   Landmark,
@@ -1103,12 +1104,28 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           <SectionHead eyebrowText="Reporting" title="Relevés et attestations">
             Téléchargez l’historique de votre compte et demandez vos attestations officielles.
           </SectionHead>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <a className={`${panel} group flex items-center gap-4 p-6 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9a22766] focus-ring`} href="/api/investisseur/releve">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <a className={`${panel} group flex items-center gap-4 p-6 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9a22766] focus-ring`} href="/api/investisseur/releve?format=csv">
               <span className="flex size-12 items-center justify-center rounded-full bg-[#eef2f7] text-[#0a2f5c] transition-colors group-hover:bg-[#c9a227] group-hover:text-[#102f52]"><Download size={21} /></span>
               <span>
                 <strong className="block text-[13px] font-bold text-[#0a2f5c]">Relevé de compte (CSV)</strong>
-                <small className="mt-1 block text-[10px] leading-[1.6] text-[#77818f]">Export complet de vos opérations, ordres et positions.</small>
+                <small className="mt-1 block text-[10px] leading-[1.6] text-[#77818f]">Export de vos opérations, ordres et positions, compatible tableur.</small>
+              </span>
+              <ArrowUpRight size={16} className="ml-auto text-[#a4862a] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </a>
+            <a className={`${panel} group flex items-center gap-4 p-6 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9a22766] focus-ring`} href="/api/investisseur/releve?format=xlsx">
+              <span className="flex size-12 items-center justify-center rounded-full bg-[#eef2f7] text-[#0a2f5c] transition-colors group-hover:bg-[#c9a227] group-hover:text-[#102f52]"><FileSpreadsheet size={21} /></span>
+              <span>
+                <strong className="block text-[13px] font-bold text-[#0a2f5c]">Relevé de compte (Excel)</strong>
+                <small className="mt-1 block text-[10px] leading-[1.6] text-[#77818f]">Classeur XLSX : synthèse, opérations, ordres et positions.</small>
+              </span>
+              <ArrowUpRight size={16} className="ml-auto text-[#a4862a] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </a>
+            <a className={`${panel} group flex items-center gap-4 p-6 no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9a22766] focus-ring`} href="/api/investisseur/releve?format=pdf">
+              <span className="flex size-12 items-center justify-center rounded-full bg-[#eef2f7] text-[#0a2f5c] transition-colors group-hover:bg-[#c9a227] group-hover:text-[#102f52]"><FileText size={21} /></span>
+              <span>
+                <strong className="block text-[13px] font-bold text-[#0a2f5c]">Relevé de compte (PDF)</strong>
+                <small className="mt-1 block text-[10px] leading-[1.6] text-[#77818f]">Document officiel paginé, prêt à imprimer ou à archiver.</small>
               </span>
               <ArrowUpRight size={16} className="ml-auto text-[#a4862a] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </a>
