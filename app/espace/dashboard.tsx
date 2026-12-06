@@ -30,7 +30,16 @@ const sections: { id: SectionId; label: string; icon: ComponentType<{ size?: num
   { id: 'assistance', label: 'Assistance', icon: LifeBuoy },
   { id: 'profil', label: 'Profil et sécurité', icon: UserRound },
 ];
-const kycBadgeClass: Record<string, string> = { approved: 'approved', submitted: 'submitted', rejected: 'rejected' };
+const kycBadgeStyles: Record<string, string> = { approved: 'bg-[#2dd17b] text-[#0a2f5c]', submitted: 'bg-[#c9a227] text-[#102f52]', rejected: 'bg-[#dc2626] text-white' };
+const badgeClass = 'inline-flex items-center gap-1.5 self-start rounded-full px-[11px] py-[5px] text-[10px] font-bold text-[#c8d6e5]';
+const panelClass = 'rounded-xl border border-[#e5eaf0] bg-white p-[25px] shadow-[0_4px_25px_#0a2f5c03] print:shadow-none';
+const eyebrowClass = 'mb-3 block text-[8px] font-[750] tracking-[1.6px] text-[#a4862a] max-[760px]:mb-[11px] max-[760px]:text-[7px] max-[760px]:tracking-[1.3px]';
+const mutedClass = 'my-4 text-[11px] leading-[1.8] text-[#8b98a7]';
+const linkClass = 'mt-[23px] flex items-center gap-[9px] text-[10px] font-bold text-[#0a2f5c]';
+const holdingClass = 'flex items-center justify-between border-b border-[#edf1f5] py-5 text-xs leading-[1.6] max-[760px]:flex-wrap max-[760px]:gap-2 max-[760px]:text-[10px]';
+const statCardClass = 'flex flex-col gap-[7px] rounded-xl border border-[#e5eaf0] bg-white p-[18px]';
+const statLabelClass = 'text-[10px] font-bold uppercase tracking-[1.1px] text-[#77818f]';
+const statValueClass = 'text-[21px] leading-[1.2] text-[#0a2f5c] tabular-nums';
 
 export default function Dashboard({ instrument }: { instrument?: string }) {
   const [account, setAccount] = useState<Account>();
@@ -81,10 +90,10 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     event.preventDefault(); callback(new FormData(event.currentTarget));
   };
   const kycStatus = account?.profile?.kyc_status ?? 'draft';
-  if (!account) return <p role="status">{message || 'Chargement de votre espace…'}</p>;
-  if (!account.profile?.registration_complete) return <div className="dashboard-gate">
+  if (!account) return <p role="status" className="px-[28px] pb-[80px] pt-[30px]">{message || 'Chargement de votre espace…'}</p>;
+  if (!account.profile?.registration_complete) return <div className="flex flex-col gap-4 px-[28px] pb-[80px] pt-[30px]">
     <p role="status" aria-live="polite">{message}</p>
-    <section className="panel" id="finalisation">
+    <section className={panelClass} id="finalisation">
       <h2>Finalisez l’ouverture de votre compte</h2>
       <p>Dernière étape : déposez une pièce d’identité. Une fois enregistrée, elle rejoint votre dossier et votre espace s’ouvre.</p>
       <form onSubmit={form(v => run(async () => {
@@ -100,75 +109,75 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
         <label>Type de pièce d’identité<select name="kind" value={idKind} onChange={e => setIdKind(e.target.value)} required>{['identity-card','passport','residence-card'].map(key => <option key={key} value={key}>{kinds[key]}</option>)}</select></label>
         <label>Photo du recto<input name="frontFile" type="file" required accept="image/jpeg,image/png" /></label>
         {idKind !== 'passport' && <label>Photo du verso<input name="backFile" type="file" required accept="image/jpeg,image/png" /></label>}
-        <small className="muted">Le passeport ne comporte qu’une photo ; la CNI et la carte de séjour exigent le recto et le verso.</small>
+        <small className={mutedClass}>Le passeport ne comporte qu’une photo ; la CNI et la carte de séjour exigent le recto et le verso.</small>
         <Button type="submit" disabled={busy}>Finaliser mon inscription</Button>
       </form>
-      <button className="link" disabled={busy} onClick={() => run(signOut, '', false)}>Se déconnecter</button>
+      <button className={linkClass} disabled={busy} onClick={() => run(signOut, '', false)}>Se déconnecter</button>
     </section>
     </div>;
   return (
-    <div className="dashboard-shell">
-      <aside className={menuOpen ? 'dashboard-sidebar open' : 'dashboard-sidebar'}>
-        <div className="dashboard-brand">
-          <strong>{account.profile.full_name}</strong>
-          <small>{account.email}</small>
-          <span className={`kyc-badge ${kycBadgeClass[kycStatus] ?? ''}`}>
+    <div className="flex min-h-[calc(100vh-131px)] items-stretch max-[760px]:min-h-[calc(100vh-106px)]">
+      <aside className={`fixed bottom-0 left-0 top-[131px] z-[60] flex w-[258px] flex-col gap-[18px] overflow-y-auto bg-[linear-gradient(160deg,#08284d_0%,#0a2f5c_70%,#0c3c6d_100%)] px-4 py-[22px] text-[#f0f4f8] transition-transform duration-[250ms] ease-[ease] max-[900px]:w-[272px] max-[760px]:top-[106px] ${menuOpen ? 'max-[900px]:translate-x-0 max-[900px]:shadow-[0_18px_45px_#0a2f5c40]' : 'max-[900px]:-translate-x-full'}`}>
+        <div className="flex flex-col gap-1.5 border-b border-[#ffffff1f] px-2 pb-4">
+          <strong className="text-sm leading-[1.3]">{account.profile.full_name}</strong>
+          <small className="break-all text-[10px] text-[#91a7be]">{account.email}</small>
+          <span className={`${badgeClass} mt-1 ${kycBadgeStyles[kycStatus] ?? ''}`}>
             Dossier : {status[kycStatus] ?? kycStatus}
           </span>
         </div>
-        <nav className="dashboard-nav" aria-label="Sections de l’espace investisseur">
+        <nav className="flex flex-col gap-1" aria-label="Sections de l’espace investisseur">
           {sections.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={id === section ? 'active' : ''} onClick={() => { setSection(id); setMenuOpen(false); }} aria-current={id === section ? 'page' : undefined}>
+            <button key={id} className={`flex w-full items-center gap-[11px] rounded-lg px-[13px] py-[11px] text-left text-xs font-semibold leading-[1.35] text-[#c8d6e5] transition-colors duration-200 hover:bg-[#ffffff14] hover:text-white ${id === section ? 'bg-[#c9a227] text-[#102f52] hover:bg-[#dbb942]' : ''}`} onClick={() => { setSection(id); setMenuOpen(false); }} aria-current={id === section ? 'page' : undefined}>
               <Icon size={17} /> {label}
             </button>
           ))}
         </nav>
-        <button className="dashboard-signout" disabled={busy} onClick={() => run(signOut, '', false)}>
+        <button className="flex items-center gap-[11px] rounded-lg border border-[#ffffff2e] px-[13px] py-[11px] text-[11px] font-bold text-[#c8d6e5] transition-colors duration-200 hover:bg-[#ffffff14] hover:text-white" disabled={busy} onClick={() => run(signOut, '', false)}>
           <LogOut size={15} /> Se déconnecter
         </button>
       </aside>
-      <div className="dashboard-main">
-        <div className="dashboard-topbar">
-          <button className="dashboard-toggle" aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>
+      <div className="ml-[258px] flex min-w-0 max-w-[1140px] flex-1 flex-col gap-5 px-[30px] pb-[70px] pt-[28px] max-[900px]:ml-0 max-[900px]:px-[18px] max-[900px]:pb-[60px] max-[900px]:pt-[20px]">
+        <div className="hidden items-center gap-3.5 text-sm font-extrabold leading-[1.6] text-[#0a2f5c] max-[900px]:flex">
+          <button className="inline-flex items-center justify-center rounded-lg border border-[#e5eaf0] p-2 text-[#0a2f5c]" aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>
             {menuOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
           <span>{sections.find(s => s.id === section)?.label}</span>
         </div>
-        {menuOpen && <button className="dashboard-backdrop" aria-label="Fermer le menu" onClick={() => setMenuOpen(false)} />}
-        <p role="status" aria-live="polite">{message}</p>
+        {menuOpen && <button className="fixed inset-0 z-[55] hidden bg-[#0a2f5c59] max-[900px]:block" aria-label="Fermer le menu" onClick={() => setMenuOpen(false)} />}
+        <p role="status" aria-live="polite" className="m-0 min-h-[18px]">{message}</p>
         {section === 'dashboard' && (() => {
           const pendingOrders = account.orders.filter(o => o.status === 'pending').length;
           const heldTitles = account.positions.reduce((n, p) => n + Number(p.available) + Number(p.reserved), 0);
           return <>
-            <section className="panel dashboard-welcome">
+            <section className={`${panelClass} flex items-start justify-between gap-[18px] max-[900px]:flex-col`}>
               <div>
-                <small className="eyebrow">ESPACE INVESTISSEUR</small>
-                <h2>Bonjour {account.profile.full_name}</h2>
+                <small className={eyebrowClass}>ESPACE INVESTISSEUR</small>
+                <h2 className="mt-1.5">Bonjour {account.profile.full_name}</h2>
                 <p>Vue d’ensemble de votre compte et de vos opérations.</p>
               </div>
-              <span className={`kyc-badge ${kycBadgeClass[kycStatus] ?? ''}`}>Dossier : {status[kycStatus] ?? kycStatus}</span>
+              <span className={`${badgeClass} shrink-0 ${kycBadgeStyles[kycStatus] ?? 'bg-[#eef2f7] text-[#0a2f5c]'}`}>Dossier : {status[kycStatus] ?? kycStatus}</span>
             </section>
             {!account.activated && (
-              <section className="panel">
+              <section className={panelClass}>
                 <h2>Activation de votre compte</h2>
                 <p>Déposez au moins <strong>100 000 FCFA</strong> puis envoyez le numéro de série généré à votre agent sur WhatsApp. Votre compte sera activé dès la confirmation de l’agent, et vous pourrez investir sur la BRVM.</p>
                 <Button onClick={() => setSection('operations')}>Effectuer mon dépôt d’activation</Button>
               </section>
             )}
-            <div className="dashboard-stats">
-              <div className="stat-card"><small>Solde disponible</small><b>{fmt(Number(account.wallet.available))} FCFA</b></div>
-              <div className="stat-card"><small>Montant réservé</small><b>{fmt(Number(account.wallet.reserved))} FCFA</b></div>
-              <div className="stat-card"><small>Titres détenus</small><b>{fmt(heldTitles)}</b></div>
-              <div className="stat-card"><small>Ordres en cours</small><b>{pendingOrders}</b></div>
-              <div className="stat-card"><small>Pièces déposées</small><b>{account.documents.length}</b></div>
-              <div className="stat-card"><small>Demandes d’opération</small><b>{account.operations.length}</b></div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 max-[900px]:grid-cols-2">
+              <div className={statCardClass}><small className={statLabelClass}>Solde disponible</small><b className={statValueClass}>{fmt(Number(account.wallet.available))} FCFA</b></div>
+              <div className={statCardClass}><small className={statLabelClass}>Montant réservé</small><b className={statValueClass}>{fmt(Number(account.wallet.reserved))} FCFA</b></div>
+              <div className={statCardClass}><small className={statLabelClass}>Titres détenus</small><b className={statValueClass}>{fmt(heldTitles)}</b></div>
+              <div className={statCardClass}><small className={statLabelClass}>Ordres en cours</small><b className={statValueClass}>{pendingOrders}</b></div>
+              <div className={statCardClass}><small className={statLabelClass}>Pièces déposées</small><b className={statValueClass}>{account.documents.length}</b></div>
+              <div className={statCardClass}><small className={statLabelClass}>Demandes d’opération</small><b className={statValueClass}>{account.operations.length}</b></div>
             </div>
-            <section className="panel">
+            <section className={panelClass}>
               <h2>Dernières opérations</h2>
               {account.operations.slice(0, 4).map(o => <p key={o.id}>{opLabel(o)} · {o.amount ? fmt(Number(o.amount)) + ' FCFA · ' : ''}{opStatus(o)}</p>)}
               {!account.operations.length && <p>Aucune opération enregistrée.</p>}
             </section>
-            <div className="dashboard-quick">
+            <div className="flex flex-wrap gap-3">
               <Button onClick={() => setSection('ordres')}>Passer un ordre</Button>
               <Button onClick={() => setSection('operations')}>Recharger mon compte</Button>
               <Button onClick={() => setSection('documents')}>Déposer une pièce</Button>
@@ -177,7 +186,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           </>;
         })()}
         {section === 'profil' && (
-          <section className="panel" id="profil">
+          <section className={panelClass} id="profil">
             <h2>Mon profil</h2>
             <p>{account.email} · Adresse vérifiée</p>
             <form onSubmit={form(v => run(() => send({ action: 'profile', firstName: v.get('firstName'), lastName: v.get('lastName'), phone: v.get('phone'), country: v.get('country') }), 'Profil mis à jour.'))}>
@@ -189,18 +198,18 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
             </form>
             <h3>Pièce d’identité associée au compte</h3>
             {account.documents.some(d => ['passport', 'identity-card', 'residence-card'].includes(d.kind)) ? (
-              <div className="doc-preview">
+              <div className="flex flex-wrap gap-4">
                 {account.documents.filter(d => ['passport', 'identity-card', 'residence-card'].includes(d.kind)).map(d => (
-                  <div key={d.id} className="doc-thumb">
+                  <div key={d.id} className="flex flex-col items-center gap-1.5 no-underline">
                     {d.mime_type === 'application/pdf'
-                      ? <object className="doc-frame" data={`/api/investisseur/documents/${d.id}`} type="application/pdf" aria-label={`Pièce ${kinds[d.kind] ?? d.kind}`}><p className="muted">Aperçu PDF indisponible dans ce navigateur.</p></object>
-                      : <img src={`/api/investisseur/documents/${d.id}`} alt={`Pièce ${kinds[d.kind] ?? d.kind}`} className="doc-frame" />}
-                    <small>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</small>
+                      ? <object className="h-[300px] w-full max-w-[420px] rounded-lg border border-[#e5eaf0] bg-[#f4f7fa]" data={`/api/investisseur/documents/${d.id}`} type="application/pdf" aria-label={`Pièce ${kinds[d.kind] ?? d.kind}`}><p className={mutedClass}>Aperçu PDF indisponible dans ce navigateur.</p></object>
+                      : <img src={`/api/investisseur/documents/${d.id}`} alt={`Pièce ${kinds[d.kind] ?? d.kind}`} className="h-auto max-h-[280px] w-full max-w-[420px] rounded-lg border border-[#e5eaf0] bg-[#f4f7fa] object-contain" />}
+                    <small className="text-[10px] font-semibold text-[#77818f]">{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</small>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="muted">Aucune pièce d’identité déposée pour le moment.</p>
+              <p className={mutedClass}>Aucune pièce d’identité déposée pour le moment.</p>
             )}
             <h3>Modifier le mot de passe</h3>
             <form onSubmit={e => {
@@ -219,11 +228,11 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           </section>
         )}
         {section === 'ordres' && (
-          <section className="panel" id="ordres">
+          <section className={panelClass} id="ordres">
             <h2>Portefeuille</h2>
             {Number(account.wallet.available) === 0 && Number(account.wallet.reserved) === 0 && <p>Votre compte espèces sera ouvert dès la créditure de votre dépôt d’activation par votre agent.</p>}
             <p>Disponible : <strong>{fmt(Number(account.wallet.available))} FCFA</strong> · Réservé : {fmt(Number(account.wallet.reserved))} FCFA</p>
-            {account.positions.map(p => <div className="holding" key={p.code}><b>{p.code}</b><span>{p.available} disponible(s) · {p.reserved} réservé(s)</span></div>)}
+            {account.positions.map(p => <div className={holdingClass} key={p.code}><b>{p.code}</b><span>{p.available} disponible(s) · {p.reserved} réservé(s)</span></div>)}
             {!account.positions.length && <p>Aucun titre détenu.</p>}
             <h3>Passer un ordre</h3>
             {!account.activated ? (
@@ -244,11 +253,11 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
             </form>
             )}
             <h3>Historique des ordres</h3>
-            {account.orders.map(o => <div className="holding" key={o.id}><b>{o.side === 'buy' ? 'Achat' : 'Vente'} · {o.code}</b><span>{o.quantity} titre(s) · {status[o.status] ?? o.status}</span><span>{fmt(Number(o.gross))} FCFA · frais {fmt(Number(o.fee))} FCFA</span>{o.status === 'pending' && <button disabled={busy} onClick={() => run(() => send({ action: 'cancel', id: o.id }), 'Ordre annulé.')}>Annuler</button>}</div>)}
+            {account.orders.map(o => <div className={holdingClass} key={o.id}><b>{o.side === 'buy' ? 'Achat' : 'Vente'} · {o.code}</b><span>{o.quantity} titre(s) · {status[o.status] ?? o.status}</span><span>{fmt(Number(o.gross))} FCFA · frais {fmt(Number(o.fee))} FCFA</span>{o.status === 'pending' && <button className="flex items-center gap-2.5 text-[#0a2f5c]" disabled={busy} onClick={() => run(() => send({ action: 'cancel', id: o.id }), 'Ordre annulé.')}>Annuler</button>}</div>)}
           </section>
         )}
         {section === 'operations' && (
-          <section className="panel" id="operations">
+          <section className={panelClass} id="operations">
             <h2>Dépôt et retrait</h2>
             <p>Les demandes sont enregistrées puis traitées après vérification. Aucun transfert n’est exécuté automatiquement.</p>
             {!account.activated
@@ -265,7 +274,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               <Button type="submit" disabled={busy}>Enregistrer la demande</Button>
             </form>
             {lastDeposit && (
-              <div className="holding">
+              <div className={holdingClass}>
                 <b>Numéro de série : <code>{lastDeposit.serial}</code></b>
                 <span>{fmt(lastDeposit.amount)} FCFA · {channelLabel(lastDeposit.channel)}</span>
                 <span>En attente de confirmation de l’agent : envoyez ce numéro à votre agent par WhatsApp.</span>
@@ -276,7 +285,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           </section>
         )}
         {section === 'documents' && (
-          <section className="panel" id="documents">
+          <section className={panelClass} id="documents">
             <h2>Mes documents</h2>
             <p>Dossier : {status[kycStatus]} · Utilisez uniquement des pièces fictives pour les essais.</p>
             <form onSubmit={form(v => run(async () => {
@@ -288,18 +297,18 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               <Button type="submit" disabled={busy}>Déposer la pièce</Button>
             </form>
             {account.documents.map(d => <p key={d.id}>{kinds[d.kind] ?? d.kind} · {status[d.status] ?? d.status}</p>)}
-            <button className="link" disabled={busy} onClick={() => run(() => send({ action: 'kyc' }), 'Dossier transmis pour contrôle.')}>Soumettre le dossier</button>
+            <button className={linkClass} disabled={busy} onClick={() => run(() => send({ action: 'kyc' }), 'Dossier transmis pour contrôle.')}>Soumettre le dossier</button>
           </section>
         )}
         {section === 'releves' && (
-          <section className="panel" id="releves">
+          <section className={panelClass} id="releves">
             <h2>Relevés et attestations</h2>
             <a href="/api/investisseur/releve">Télécharger le relevé (CSV)</a>
-            <button className="link" disabled={busy} onClick={() => run(() => send({ action: 'operation', kind: 'certificate' }), 'Demande d’attestation enregistrée.')}>Demander une attestation</button>
+            <button className={linkClass} disabled={busy} onClick={() => run(() => send({ action: 'operation', kind: 'certificate' }), 'Demande d’attestation enregistrée.')}>Demander une attestation</button>
           </section>
         )}
         {section === 'assistance' && (
-          <section className="panel">
+          <section className={panelClass}>
             <h2>Assistance</h2>
             <form onSubmit={e => { e.preventDefault(); const f = e.currentTarget; const v = new FormData(f); run(async () => { await send({ action: 'support', message: v.get('message') }); f.reset(); }, 'Demande enregistrée dans votre espace.'); }}>
               <label>Votre question<textarea name="message" minLength={10} maxLength={3000} required /></label>
