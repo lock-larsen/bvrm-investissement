@@ -5,13 +5,18 @@ import LoginForm from "./login-form";
 import Dashboard from "./espace/dashboard";
 import { motion, useReducedMotion } from "framer-motion";
 import { authSession } from "./account-client";
-import * as Dialog from "@radix-ui/react-dialog";
+import {
+  MarketCard,
+  Spark,
+  TradeDialog,
+  trend,
+  type TradeTarget,
+} from "./market-tables";
 import {
   ArrowUpRight,
   ArrowRight,
   ChevronDown,
   ChevronRight,
-  Search,
   ShieldCheck,
   Smartphone,
   Wallet,
@@ -25,16 +30,13 @@ import {
   ChartNoAxesCombined,
   Download,
   LockKeyhole,
-  Plus,
   ArrowDownLeft,
 } from "lucide-react";
 import {
   stocks,
-  bonds,
   indices,
   sessionDate,
   fmt,
-  percent,
   variation,
 } from "./data";
 import { Button } from "../components/ui/button";
@@ -43,15 +45,6 @@ import Link from "next/link";
 
 type Stock = (typeof stocks)[number];
 const composite = { ...stocks[0], ...indices[0], name: "BRVM Composite" };
-const trend = (change: number) =>
-  change > 0 ? "text-[#16a34a]" : change < 0 ? "text-[#dc2626]" : "";
-const logoColors = [
-  "bg-[#eaf5ee] text-[#3c9c69]",
-  "bg-[#fff0e5] text-[#ef8a35]",
-  "bg-[#fceced] text-[#bc3548]",
-  "bg-[#e8f1fc] text-[#3973b8]",
-  "bg-[#faf0db] text-[#b3932e]",
-];
 const walletColors: Record<string, string> = {
   "wallet-orange": "bg-black",
   "wallet-mtn": "bg-[#ffcc00]",
@@ -130,28 +123,6 @@ const faqs = [
     "Non. Les actions et obligations comportent un risque de perte en capital. Les performances passées ne préjugent pas des performances futures.",
   ],
 ];
-function Spark({
-  up = true,
-  className = "h-[30px] w-[75px]",
-}: {
-  up?: boolean;
-  className?: string;
-}) {
-  return (
-    <svg viewBox="0 0 100 35" className={className} aria-hidden="true">
-      <path
-        d={
-          up
-            ? "M0 29L8 26L15 28L23 20L32 24L40 16L48 19L56 9L63 14L70 8L78 10L85 3L91 7L100 1"
-            : "M0 3L10 7L18 4L26 13L34 10L43 20L53 15L61 24L70 21L78 29L87 25L100 33"
-        }
-        fill="none"
-        stroke={up ? "#16A34A" : "#DC2626"}
-        strokeWidth="2"
-      />
-    </svg>
-  );
-}
 function Chart({
   line = false,
   seed = 0,
@@ -275,20 +246,10 @@ export default function Site({
   const [page, setPage] = useState(initialPage),
     [menu, setMenu] = useState(false),
     [time, setTime] = useState(""),
-    [tick, setTick] = useState(0),
-    [query, setQuery] = useState(""),
-    [sector, setSector] = useState("Tous les secteurs"),
-    [country, setCountry] = useState("Tous les pays"),
-    [all, setAll] = useState(false),
     [selected, setSelected] = useState<Stock>(composite),
     [line, setLine] = useState(false),
     [period, setPeriod] = useState("1 jour"),
-    [modal, setModal] = useState(false),
-    [action, setAction] = useState("Acheter"),
-    [qty, setQty] = useState(1),
-    [orderType, setOrderType] = useState("Au marché"),
-    [limit, setLimit] = useState(0),
-    [orderBusy, setOrderBusy] = useState(false),
+    [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null),
     [notice, setNotice] = useState(""),
     [faq, setFaq] = useState(-1),
     [sessionName, setSessionName] = useState("");
@@ -298,12 +259,8 @@ export default function Site({
         new Date().toLocaleTimeString("fr-FR", { timeZone: "Africa/Abidjan" }),
       );
     clock();
-    const a = setInterval(clock, 1000),
-      b = setInterval(() => setTick((t) => t + 1), 2500);
-    return () => {
-      clearInterval(a);
-      clearInterval(b);
-    };
+    const a = setInterval(clock, 1000);
+    return () => clearInterval(a);
   }, []);
   useEffect(() => {
     if (!notice) return;
@@ -416,98 +373,11 @@ export default function Site({
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const filtered = stocks.filter(
-    (s) =>
-      (s.code + " " + s.name).toLowerCase().includes(query.toLowerCase()) &&
-      (sector === "Tous les secteurs" || s.sector === sector) &&
-      (country === "Tous les pays" || s.country === country),
-  );
-  const orderRequest = useRef<{ signature: string; id: string }>(null);
-  function trade(s: Stock) {
-    orderRequest.current = null;
-    setSelected(s);
-    setQty(1);
-    setModal(true);
+  function openTrade(t: TradeTarget) {
+    const s = stocks.find((x) => x.code === t.code);
+    setSelected(s || ({ ...composite, ...t, change: 0 } as Stock));
+    setTradeTarget(t);
   }
-  const total =
-      (orderType === "À cours limité" && limit ? limit : selected.price) * qty,
-    fees = total * 0.013;
-  async function submitOrder() {
-    if (orderBusy) return;
-    const order = {
-      action: "order",
-      code: selected.code,
-      side: action === "Acheter" ? "buy" : "sell",
-      orderType: orderType === "Au marché" ? "market" : "limit",
-      quantity: qty,
-      limit,
-    };
-    const signature = JSON.stringify(order);
-    if (orderRequest.current?.signature !== signature)
-      orderRequest.current = { signature, id: crypto.randomUUID() };
-    setOrderBusy(true);
-    try {
-      const response = await fetch("/api/investisseur", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...order, requestId: orderRequest.current.id }),
-      });
-      if (response.status === 401) {
-        window.location.assign(
-          "/espace?titre=" + encodeURIComponent(selected.code),
-        );
-        return;
-      }
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setNotice(data.error || "Ordre indisponible.");
-        return;
-      }
-      orderRequest.current = null;
-      setModal(false);
-      if (page === "Mon espace")
-        window.location.assign(
-          "/espace?titre=" + encodeURIComponent(selected.code),
-        );
-      else setNotice("Ordre enregistré. Consultez 'Mon espace' → Ordres.");
-    } catch {
-      setNotice(
-        "Impossible de confirmer l’ordre. Réessayez sans modifier les paramètres.",
-      );
-    } finally {
-      setOrderBusy(false);
-    }
-  }
-  const marketTabs = (active: "Actions" | "Obligations") => (
-    <div className="flex h-[53px] items-stretch gap-[26px] border-b border-[#e8edf2] px-[23px] max-[760px]:h-12 max-[760px]:gap-[22px] max-[760px]:px-[15px]">
-      {["Actions", "Obligations"].map((tab) =>
-        tab === active ? (
-          <button
-            key={tab}
-            className="relative flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#c9a227] after:content-[''] focus-ring"
-          >
-            {tab}
-            {tab === "Actions" && (
-              <span className="rounded bg-[#edf1f6] px-[5px] py-px text-[8px]">
-                48
-              </span>
-            )}
-          </button>
-        ) : (
-          <button
-            key={tab}
-            className="relative flex cursor-pointer items-center gap-2 text-[11px] text-[#96a0ad] focus-ring"
-            onClick={() => nav(tab === "Actions" ? "Cotations" : tab)}
-          >
-            {tab} <ArrowUpRight size={14} />
-          </button>
-        ),
-      )}
-      <small className="ml-auto self-center text-[8px] text-[#9aa4b0] max-[760px]:hidden">
-        Clôture du {sessionDate}
-      </small>
-    </div>
-  );
   const table = (topClass: string) => (
     <section className={topClass} id="cotations">
       <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
@@ -522,163 +392,20 @@ export default function Site({
           <i className={dot} /> Marché en mouvement
         </span>
       </div>
-      <div
-        data-reveal
+      <MarketCard
+        tab="Actions"
+        onTab={(t) => nav(t === "Actions" ? "Cotations" : t)}
+        onTrade={openTrade}
+        onSelectStock={(s) => {
+          setSelected(s);
+          document
+            .getElementById("graphiques")
+            ?.scrollIntoView({ behavior: "smooth" });
+        }}
+        expandable={page !== "Cotations"}
+        dataReveal
         className={`${revealClass} overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]`}
-      >
-        {marketTabs("Actions")}
-        <div className="flex gap-3 bg-[#fdfefe] px-[22px] py-[18px] max-[760px]:flex-wrap max-[760px]:gap-[9px] max-[760px]:p-[14px]">
-          <label className="flex max-w-[375px] flex-1 items-center gap-[9px] rounded-md border border-[#e5eaf0] bg-white px-3 text-[#9aa5b1] max-[760px]:w-full max-[760px]:max-w-none max-[760px]:flex-none max-[760px]:basis-full">
-            <Search size={17} />
-            <input
-              placeholder="Rechercher une valeur, un code…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full border-0 py-[9px] text-[10px] outline-none max-[760px]:text-[11px]"
-              suppressHydrationWarning
-            />
-          </label>
-          <select
-            aria-label="Secteur"
-            value={sector}
-            onChange={(e) => setSector(e.target.value)}
-            className="ml-auto cursor-pointer rounded-md border border-[#e5eaf0] bg-white px-3 py-2 text-[10px] text-[#637185] focus-ring max-[760px]:ml-0 max-[760px]:w-[45%] max-[760px]:flex-1 max-[760px]:p-2 max-[760px]:text-[9px]"
-          >
-            {["Tous les secteurs", ...new Set(stocks.map((s) => s.sector))].map(
-              (s) => (
-                <option key={s}>{s}</option>
-              ),
-            )}
-          </select>
-          <select
-            aria-label="Pays"
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            className="cursor-pointer rounded-md border border-[#e5eaf0] bg-white px-3 py-2 text-[10px] text-[#637185] focus-ring max-[760px]:w-[45%] max-[760px]:flex-1 max-[760px]:p-2 max-[760px]:text-[9px]"
-          >
-            {["Tous les pays", ...new Set(stocks.map((s) => s.country))].map(
-              (s) => (
-                <option key={s}>{s}</option>
-              ),
-            )}
-          </select>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse whitespace-nowrap text-left">
-            <thead>
-              <tr>
-                <th className={thFirstClass}>VALEUR</th>
-                <th className={thClass}>SECTEUR</th>
-                <th className={thClass}>DERNIER COURS</th>
-                <th className={thClass}>VARIATION</th>
-                <th className={thClass}>POINTS</th>
-                <th className={thClass}>7 DERNIERS JOURS</th>
-                <th className={thClass} />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered
-                .slice(0, page === "Cotations" || all ? 48 : 6)
-                .map((s) => (
-                  <tr key={s.code}>
-                    <td className={tdFirstClass}>
-                      <button
-                        className="flex cursor-pointer items-center gap-[11px] text-left focus-ring"
-                        onClick={() => {
-                          setSelected(s);
-                          document
-                            .getElementById("graphiques")
-                            ?.scrollIntoView({ behavior: "smooth" });
-                        }}
-                      >
-                        <span
-                          className={`flex size-[30px] items-center justify-center rounded-[7px] text-[10px] font-bold ${logoColors[s.id % 5]}`}
-                        >
-                          {s.code.slice(0, 2)}
-                        </span>
-                        <span>
-                          <b className="block text-[11px] font-[650] text-[#263f5b]">
-                            {s.name}
-                          </b>
-                          <small className="mt-[3px] block text-[8px] text-[#98a3b2]">
-                            {s.code}{" "}
-                            <span className="text-[7px]">· {s.country}</span>
-                          </small>
-                        </span>
-                      </button>
-                    </td>
-                    <td className={tdClass}>
-                      <span className="rounded bg-[#f3f5f8] px-[7px] py-1 text-[8px] text-[#8290a0]">
-                        {s.sector}
-                      </span>
-                    </td>
-                    <td
-                      className={`${tdClass} ${numericClass} ${
-                        tick > 0 && s.id % 4 === tick % 4 && s.change !== 0
-                          ? s.change > 0
-                            ? "animate-flash"
-                            : "animate-flash-red"
-                          : ""
-                      }`}
-                      key={s.code}
-                    >
-                      <CountNumber text={fmt(s.price)} />{" "}
-                      <small className="ml-[3px] text-[7px] font-normal text-[#9aa4b0]">
-                        FCFA
-                      </small>
-                    </td>
-                    <td className={tdClass}>
-                      <span
-                        className={`${trend(s.change)} ${s.change !== 0 ? "text-[9px]" : ""}`}
-                      >
-                        <CountNumber text={variation(s.change)} />
-                      </span>
-                    </td>
-                    <td className={`${tdClass} ${trend(s.change)}`}>
-                      {s.change > 0 ? "+" : ""}
-                      <CountNumber
-                        text={fmt(s.price - s.price / (1 + s.change / 100))}
-                      />
-                    </td>
-                    <td className={tdClass}>
-                      <Spark up={s.change >= 0} className="h-[25px] w-[75px]" />
-                    </td>
-                    <td className={tdClass}>
-                      <button
-                        className="flex size-[25px] cursor-pointer items-center justify-center rounded-[5px] border border-[#e4eaf0] text-[#8b9bad] hover:bg-[#0a2f5c] hover:text-white focus-ring"
-                        onClick={() => trade(s)}
-                        aria-label={"Acheter " + s.name}
-                      >
-                        <Plus size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && (
-            <p className="p-[35px] text-center text-xs text-[#8d9aac] max-[760px]:px-[3px] max-[760px]:py-[25px]">
-              Aucune valeur ne correspond à votre recherche.
-            </p>
-          )}
-        </div>
-        <div className="flex items-center justify-between px-[22px] py-[15px] max-[760px]:gap-2.5 max-[760px]:p-[14px]">
-          <small className="text-[8px] text-[#9da7b3] max-[760px]:max-w-[150px] max-[760px]:text-[7px]">
-            {Math.min(filtered.length, page === "Cotations" || all ? 48 : 6)}{" "}
-            sur {filtered.length} entrées
-          </small>
-          <button
-            className="flex cursor-pointer items-center gap-2.5 text-[9px] font-bold text-[#0a2f5c] focus-ring max-[760px]:whitespace-nowrap max-[760px]:gap-[5px]"
-            onClick={() => {
-              if (page === "Cotations") setAll(!all);
-              else setAll(!all);
-            }}
-          >
-            {all ? "Réduire la liste" : "Voir toutes les valeurs"}{" "}
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </div>
+      />
     </section>
   );
   const charts = (
@@ -1483,57 +1210,12 @@ export default function Site({
                 Explorez la dette des États et entreprises de la région. Les
                 rendements affichés sont illustratifs et ne sont pas garantis.
               </p>
-              <div className="mt-[30px] overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]">
-                {marketTabs("Obligations")}
-                <div className="overflow-x-auto">
-                <table className="w-full border-collapse whitespace-nowrap text-left">
-                  <thead>
-                    <tr>
-                      {[
-                        "ÉMETTEUR",
-                        "MATURITÉ",
-                        "TAUX NOMINAL",
-                        "PRIX",
-                        "RENDEMENT INDICATIF",
-                        "",
-                      ].map((x, i) => (
-                        <th
-                          key={i}
-                          className={i === 0 ? thFirstClass : thClass}
-                        >
-                          {x}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bonds.map((b) => (
-                      <tr key={b.code}>
-                        <td className={tdFirstClass}>
-                          <b>{b.name}</b>
-                          <small className="block text-[9px] text-[#9aa6b4]">
-                            {b.code}
-                          </small>
-                        </td>
-                        <td className={tdClass}>{b.maturity}</td>
-                        <td className={tdClass}>{percent(b.coupon)}</td>
-                        <td className={tdClass}>{fmt(b.price)} FCFA</td>
-                        <td className={tdClass}>—</td>
-                        <td className={tdClass}>
-                          <Button
-                            onClick={() =>
-                              trade({ ...stocks[0], ...b, change: 0 })
-                            }
-                          >
-                            Investir <ArrowUpRight size={15} />
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                </div>
-              </div>
+              <MarketCard
+                tab="Obligations"
+                onTab={(t) => nav(t === "Actions" ? "Cotations" : t)}
+                onTrade={openTrade}
+                className="mt-[30px] overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]"
+              />
               <p className={mutedClass}>
                 Achat et vente autonomes dès le solde crédité · Frais totaux :
                 1,30 % · Risque de crédit et de perte en capital.
@@ -1779,107 +1461,19 @@ export default function Site({
           </button>
         </div>
       )}
-      <Dialog.Root open={modal} onOpenChange={setModal}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[90] bg-[#062344aa] backdrop-blur-[5px]" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[95] max-h-[92vh] w-[460px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-[14px] bg-white p-8 shadow-[0_20px_100px_#0003] max-[760px]:px-[23px] max-[760px]:py-[28px]">
-            <Dialog.Close
-              className="absolute right-4 top-4 cursor-pointer text-[#8e9bad] focus-ring"
-              aria-label="Fermer"
-            >
-              <X />
-            </Dialog.Close>
-            <span className={eyebrowClass}>ORDRE DE DÉMONSTRATION</span>
-            <Dialog.Title className="mb-2 text-[25px] font-bold leading-[1.2] tracking-[-0.035em] text-[#0a2f5c] max-[760px]:text-[23px]">
-              {selected.name}
-            </Dialog.Title>
-            <Dialog.Description className="text-[11px] text-[#77818f]">
-              {selected.code} · <CountNumber text={fmt(selected.price)} /> FCFA
-              par titre
-            </Dialog.Description>
-            <div className="my-[25px] flex gap-2.5">
-              {["Acheter", "Vendre"].map((x) => (
-                <button
-                  className={`w-1/2 cursor-pointer rounded-md border border-[#e5eaf0] p-2.5 focus-ring ${action === x ? selectedClass : ""}`}
-                  onClick={() => setAction(x)}
-                  key={x}
-                >
-                  {x}
-                </button>
-              ))}
-            </div>
-            <label className={labelClass}>
-              Quantité
-              <input
-                type="number"
-                min="1"
-                value={qty}
-                className={fieldClass}
-                suppressHydrationWarning
-                onChange={(e) => setQty(Math.max(1, Number(e.target.value)))}
-              />
-            </label>
-            <label className={labelClass}>
-              Type d’ordre
-              <select
-                value={orderType}
-                onChange={(e) => setOrderType(e.target.value)}
-                className={fieldClass}
-              >
-                <option>Au marché</option>
-                <option>À cours limité</option>
-              </select>
-            </label>
-            {orderType === "À cours limité" && (
-              <label className={labelClass}>
-                Cours limite (FCFA)
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  className={fieldClass}
-                  suppressHydrationWarning
-                  value={limit}
-                  onChange={(e) => setLimit(Number(e.target.value))}
-                />
-              </label>
-            )}
-            <div className="rounded-lg bg-[#f5f7fa] p-[18px] text-[11px]">
-              <div className="my-2 flex justify-between gap-[15px]">
-                Montant brut <b>{fmt(total)} FCFA</b>
-              </div>
-              <div className="my-2 flex justify-between gap-[15px]">
-                Courtage · 1 % <span>{fmt(total * 0.01)} FCFA</span>
-              </div>
-              <div className="my-2 flex justify-between gap-[15px]">
-                Commissions de marché · 0,30 %{" "}
-                <span>{fmt(total * 0.003)} FCFA</span>
-              </div>
-              <div className="my-2 flex justify-between gap-[15px] border-t border-[#dce4ed] pt-3 text-[#0a2f5c]">
-                Total {action === "Acheter" ? "à débiter" : "net estimé"}{" "}
-                <b>
-                  {fmt(action === "Acheter" ? total + fees : total - fees)} FCFA
-                </b>
-              </div>
-            </div>
-            <p className={mutedClass}>
-              Frais totaux : 1,30 %. Aucun ordre réel n’est transmis.
-            </p>
-            <Button
-              className="mt-[14px] w-full"
-              disabled={
-                orderBusy ||
-                !qty ||
-                (orderType === "À cours limité" && limit <= 0)
-              }
-              onClick={submitOrder}
-            >
-              Confirmer {action === "Acheter" ? "l’achat" : "la vente"}{" "}
-              <ArrowRight size={16} />
-            </Button>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <TradeDialog
+        key={tradeTarget?.code ?? "none"}
+        open={!!tradeTarget}
+        instrument={tradeTarget}
+        onOpenChange={(o) => {
+          if (!o) setTradeTarget(null);
+        }}
+        onSuccess={(m, t) => {
+          if (page === "Mon espace")
+            window.location.assign("/espace?titre=" + encodeURIComponent(t.code));
+          else setNotice(m);
+        }}
+      />
     </>
   );
 }
