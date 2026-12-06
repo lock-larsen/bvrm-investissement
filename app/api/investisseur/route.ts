@@ -87,8 +87,7 @@ export async function POST(request: Request) {
       await account.run(db => [db`select bvrm.place_order(${body.requestId}::uuid,${instrument.id},${body.side},${body.orderType},${body.quantity}::integer,${body.orderType === 'limit' ? body.limit : null}::numeric)`]);
     } else if (body.action === 'cancel') {
       if (!uuid(body.id)) return reply({}, 400);
-      const [[result]] = await account.run(db => [db`select bvrm.cancel_order(${body.id}::uuid) as cancelled`]);
-      if (!result?.cancelled) return reply({ error: 'Ordre indisponible ou déjà traité.' }, 409);
+      await account.run(db => [db`select bvrm.cancel_order(${body.id}::uuid)`]);
     } else if (body.action === 'operation') {
       const { kind, amount, channel } = body;
       if (!['deposit', 'withdrawal', 'certificate'].includes(kind)) return reply({}, 400);
@@ -115,7 +114,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const code = (error as { code?: string }).code;
     const message = error instanceof Error ? error.message : '';
-    if (code === 'P0002') return reply({ error: 'Dépôt introuvable ou déjà traité.' }, 409);
+    if (code === 'P0002') return reply({ error: /dépôt/.test(message) ? 'Dépôt introuvable ou déjà traité.' : 'Ordre indisponible ou déjà traité.' }, 409);
     if (code === '42501') return reply({ error: 'Dossier KYC non approuvé : créditure impossible.' }, 403);
     if (code === '22023') return reply({ error: /FCFA/.test(message)
       ? message
