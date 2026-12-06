@@ -6,6 +6,9 @@
   --animate-flash-red: flash-red 0.4s;
   --animate-closing-pulse: closing-pulse 3s ease-in-out infinite;
   --animate-answer-reveal: answer-reveal 0.25s ease both;
+  --animate-modal-in: modal-in 0.3s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  --animate-fade-in: fade-in 0.25s ease both;
+  --animate-slide-down: slide-down 0.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 
   @keyframes marquee {
     to {
@@ -38,6 +41,34 @@
     }
     32% {
       transform: scale(1);
+    }
+  }
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes slide-down {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
   }
   @keyframes answer-reveal {

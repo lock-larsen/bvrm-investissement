@@ -744,6 +744,7 @@ export default function Site({
   );
   return (
     <>
+      {page !== "Mon espace" && (
       <header className="fixed inset-x-0 top-0 z-50 h-[88px] border-b border-[#edf0f4] bg-white max-[760px]:h-[70px] print:hidden">
         <div className="mx-auto flex h-full max-w-[1240px] items-center gap-9 px-[28px] max-[1250px]:gap-6 max-[1000px]:gap-5 max-[760px]:gap-2.5 max-[760px]:px-5">
           <button
@@ -800,7 +801,14 @@ export default function Site({
           </button>
         </div>
       </header>
-      <div className="sticky top-[88px] z-40 mt-[88px] flex h-[43px] items-center overflow-hidden border-b border-[#ffffff15] bg-[#08284d] text-[10px] text-white max-[760px]:top-[70px] max-[760px]:mt-[70px] max-[760px]:h-9 print:hidden">
+      )}
+      <div
+        className={`sticky z-40 flex h-[43px] items-center overflow-hidden border-b border-[#ffffff15] bg-[#08284d] text-[10px] text-white max-[760px]:h-9 print:hidden ${
+          page === "Mon espace"
+            ? "top-0"
+            : "top-[88px] mt-[88px] max-[760px]:top-[70px] max-[760px]:mt-[70px]"
+        }`}
+      >
         <div className="z-[2] flex items-center gap-2 whitespace-nowrap border-r border-[#ffffff20] bg-[#08284d] px-[22px] [font-variant-numeric:tabular-nums] max-[760px]:gap-[5px] max-[760px]:px-3 max-[760px]:text-[9px]">
           <span className={dot} />
           {time || "--:--:--"} <small className="text-[8px] text-[#8299b1] max-[760px]:hidden">ABIDJAN</small>
@@ -1411,6 +1419,7 @@ export default function Site({
           )}
         </main>
       )}
+      {page !== "Mon espace" && (
       <footer className="mx-auto max-w-[1184px] border-t border-[#e8edf3] pb-[23px] pt-[30px] max-[1250px]:mx-[35px] max-[760px]:mx-5 print:hidden">
         <div data-reveal className={`${revealClass} flex items-center gap-[29px] max-[760px]:flex-wrap max-[760px]:gap-5`}>
           <button
@@ -1449,6 +1458,7 @@ export default function Site({
           <span>Prototype · Données illustratives</span>
         </div>
       </footer>
+      )}
       <button
         className="fixed bottom-[25px] right-[25px] z-[45] flex size-12 cursor-pointer items-center justify-center rounded-full border border-[#ffffff50] bg-[#0a2f5c] text-white shadow-[0_5px_20px_#0a2f5c30] focus-ring max-[760px]:bottom-[17px] max-[760px]:right-[17px] max-[760px]:size-[43px] print:hidden"
         aria-label="Assistance"
