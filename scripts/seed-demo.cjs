@@ -1,19 +1,21 @@
+// Charge le référentiel de marché BRVM (actions, obligations, indices, cotations).
+// Usage : DATABASE_URL=… node scripts/seed-demo.cjs
+// La connexion doit porter le rôle bvrm_owner (migrations) : le seed est rejouable.
+// Le SQL exécuté est db/011-market-data.sql (source unique, idempotent).
 const fs = require('node:fs');
-const ts = require('typescript');
-const source = fs.readFileSync('app/data.ts', 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-const data = {};
-new Function('exports', compiled)(data);
-const esc = v => v == null ? 'NULL' : typeof v === 'boolean' ? String(v) : typeof v === 'number'
-  ? (Number.isFinite(v) ? String(v) : 'NULL') : "'" + String(v).replaceAll("'", "''") + "'";
-const rows = [...data.stocks.map(x => ({ ...x, kind:'equity' })),
-  ...data.bonds.map(x => ({ ...x, kind:'bond' })), ...data.indices.map(x => ({ ...x, kind:'index' }))];
-const values = (r, fields) => '(' + fields.map(k => esc(r[k])).join(',') + ')';
-const instruments = rows.map(r => values({...r, tradable:r.kind!=='index'}, ['code','name','kind','country','sector','coupon','maturity','tradable']));
-const quotes = rows.map(r => values({...r, date:'2026-11-06T18:00:00Z', source:'prototype-demo'}, ['code','date','source','price','change']));
-process.stdout.write(
-  'INSERT INTO bvrm.instrument(code,name,kind,country,sector,coupon,maturity_label,tradable_demo) VALUES\n' +
-  instruments.join(',\n') + '\nON CONFLICT DO NOTHING;\n' +
-  'INSERT INTO bvrm.quote(code,quoted_at,source,price,variation) VALUES\n' +
-  quotes.join(',\n') + '\nON CONFLICT DO NOTHING;\n'
-);
+const path = require('node:path');
+const { Pool } = require('pg');
+
+const file = path.join(__dirname, '..', 'db', '011-market-data.sql');
+
+if (!process.env.DATABASE_URL) {
+  console.error('seed-demo : DATABASE_URL est requis.');
+  process.exit(1);
+}
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+pool
+  .query(fs.readFileSync(file, 'utf8'))
+  .then(() => console.log('Référentiel de marché chargé (db/011-market-data.sql).'))
+  .catch(error => { console.error('seed-demo : échec du chargement.', error.message); process.exitCode = 1; })
+  .finally(() => pool.end());
