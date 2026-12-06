@@ -354,6 +354,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [opModal, setOpModal] = useState<Row | null>(null);
   const [orderModal, setOrderModal] = useState<Row | null>(null);
   const [docModal, setDocModal] = useState<Row | null>(null);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const quote = titles.find(t => t.code === code)?.price ?? 0;
   const gross = (orderType === 'market' ? quote : limit) * qty;
 
@@ -393,9 +394,30 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
     return result;
   }
   async function signOut() {
-    if (!(await authRequest('sign-out', {})).ok) throw Error('Déconnexion indisponible.');
+    if (busy) return;
+    setBusy(true);
+    await authRequest('sign-out', {}).catch(() => null);
     window.location.replace('/connexion');
   }
+  const logoutDialog = (
+    <Modal open={confirmLogout} onClose={() => setConfirmLogout(false)} eyebrowText="Session" title="Se déconnecter de votre espace ?">
+      <p className="text-xs leading-[1.75] text-[#77818f]">Vous devrez vous reconnecter pour accéder à nouveau à votre espace investisseur.</p>
+      <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+        <button
+          className="cursor-pointer rounded-lg border border-[#dde5ed] bg-white px-4 py-2.5 text-xs font-bold text-[#33455c] transition-colors hover:bg-[#f6f9fc] focus-ring disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={busy}
+          onClick={() => setConfirmLogout(false)}>
+          Annuler
+        </button>
+        <button
+          className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#b42323] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#9c1d1d] focus-ring disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={busy}
+          onClick={signOut}>
+          <LogOut size={14} /> {busy ? 'Déconnexion…' : 'Se déconnecter'}
+        </button>
+      </div>
+    </Modal>
+  );
   function toggleNav() {
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) setMobileNav(v => !v);
     else setDesktopNav(v => !v);
@@ -496,8 +518,9 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           <small className="mt-4 block text-[11px] leading-[1.7] text-[#8b98a7]">Le passeport ne comporte qu’une photo ; la CNI et la carte de séjour exigent le recto et le verso.</small>
           <Button className="mt-6" type="submit" disabled={busy}>Finaliser mon inscription</Button>
         </form>
-        <button className="mt-5 flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#0a2f5c] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => run(signOut, '', false)}><LogOut size={14} /> Se déconnecter</button>
+        <button className="mt-5 flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#0a2f5c] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => setConfirmLogout(true)}><LogOut size={14} /> Se déconnecter</button>
       </section>
+      {logoutDialog}
     </div>
   );
 
@@ -547,7 +570,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
             title="Se déconnecter"
             className={`flex w-full cursor-pointer items-center gap-3 rounded-lg border border-[#ffffff2e] px-3 py-[11px] text-[11px] font-bold text-[#c8d6e5] transition-colors duration-200 hover:bg-[#ffffff14] hover:text-white focus-ring disabled:cursor-not-allowed disabled:opacity-40 ${desktopNav ? '' : 'lg:justify-center lg:px-0'}`}
             disabled={busy}
-            onClick={() => run(signOut, '', false)}
+            onClick={() => setConfirmLogout(true)}
           >
             <LogOut size={15} className="shrink-0" /> <span className={desktopNav ? '' : 'lg:hidden'}>Se déconnecter</span>
           </button>
@@ -648,7 +671,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
                     <button className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-[#33455c] transition-colors hover:bg-[#f6f9fc] focus-ring" onClick={() => { setSection('profil'); setOpenMenu(''); }}>
                       <UserRound size={15} className="text-[#8794a5]" /> Profil et sécurité
                     </button>
-                    <button className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-[#b42323] transition-colors hover:bg-[#fdecec] focus-ring disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => { setOpenMenu(''); run(signOut, '', false); }}>
+                    <button className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-[#b42323] transition-colors hover:bg-[#fdecec] focus-ring disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => { setOpenMenu(''); setConfirmLogout(true); }}>
                       <LogOut size={15} /> Se déconnecter
                     </button>
                   </div>
@@ -1276,6 +1299,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
           </dl>
         </div>}
       </Modal>
+      {logoutDialog}
     </div>
   );
 }

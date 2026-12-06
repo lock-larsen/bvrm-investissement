@@ -1,13 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ComponentType, type CSSProperties, type FormEvent } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import {
-  ArrowDownLeft, ArrowUpRight, BadgeCheck, Ban, Bell, CircleDollarSign, Clock,
-  ChevronRight, Hourglass, Inbox, LayoutDashboard, LogOut, Menu, RotateCcw,
+  ArrowDownLeft, ArrowUpRight, ArrowRight, BadgeCheck, Ban, Bell, CircleDollarSign, Clock,
+  ChevronRight, Eye, EyeOff, Hourglass, Inbox, LayoutDashboard, LogOut, Menu, RotateCcw,
   Search, ShieldCheck, Wallet, X,
 } from 'lucide-react';
 import { fmt, indices, stocks, variation } from '../data';
-import { Button } from '../../components/ui/button';
 
 type Request = {
   id: string; kind: string; amount: string | null; channel: string | null;
@@ -55,7 +55,8 @@ const kycPill: Record<string, string> = {
 };
 const date = (value: string) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 const initials = (first: string, last: string) => `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[#0a2f5c] focus:ring-2 focus:ring-[#0a2f5c]/15';
+const loginField = 'mt-2 block w-full rounded-lg border border-[#dde5ed] bg-white px-3.5 py-3 text-xs text-[#26374d] outline-none transition-colors placeholder:text-[#a6b2c1] focus:border-[#c9a227] focus:ring-2 focus:ring-[#c9a22729]';
+const num = '[font-variant-numeric:tabular-nums]';
 const controlClass = 'w-full rounded-xl border border-[#e5eaf0] bg-white px-3 py-2.5 text-xs font-semibold text-[#0a2f5c] outline-none transition focus:border-[#0a2f5c] focus:ring-2 focus:ring-[#0a2f5c]/15';
 const panelClass = 'rounded-xl border border-[#e5eaf0] bg-white shadow-[0_4px_25px_#0a2f5c03]';
 const actionBase = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
@@ -78,6 +79,8 @@ export default function Admin() {
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState<'ok' | 'error'>('ok');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const load = useCallback(async () => {
     const r = await fetch('/api/back-office', { cache: 'no-store' });
@@ -129,6 +132,23 @@ export default function Admin() {
     post({ action, email: v.get('email'), password: v.get('password') });
   };
 
+  async function logout() {
+    if (busy) return;
+    setBusy(true); setMessage('');
+    try {
+      const r = await fetch('/api/back-office', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }),
+      });
+      if (!r.ok) throw Error('Déconnexion indisponible. Réessayez dans un instant.');
+    } catch (error) {
+      setBusy(false);
+      setMessageType('error');
+      setMessage(error instanceof Error ? error.message : 'Déconnexion indisponible.');
+      return;
+    }
+    window.location.replace('/back-office');
+  }
+
   const goTo = (target: SectionId) => {
     setSection(target);
     setOpenMenu('none');
@@ -171,31 +191,60 @@ export default function Admin() {
   );
 
   if (state === 'login') return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[linear-gradient(180deg,#f6f8fb_0%,#eaeff5_100%)] px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <img src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={64} height={64} className="h-16 w-16 rounded-2xl shadow-md ring-1 ring-[#0a2f5c]/10" />
-          <h1 className="text-2xl font-bold text-[#0a2f5c]">Back-office BVRM</h1>
-          <p className="text-sm text-slate-500">Espace réservé aux administrateurs. Chaque connexion est consignée.</p>
-        </div>
-        <form onSubmit={submit('login')} className={`${panelClass} p-6`}>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-[#0a2f5c]">
-            E-mail
-            <input name="email" type="email" required autoComplete="username" className={inputClass} />
-          </label>
-          <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-[#0a2f5c]">
-            Mot de passe
-            <input name="password" type="password" required autoComplete="current-password" className={inputClass} />
-          </label>
-          <button type="submit" disabled={busy}
-            className="mt-6 w-full rounded-xl bg-[#0a2f5c] py-2.5 text-sm font-semibold text-white transition hover:bg-[#12457f] disabled:cursor-not-allowed disabled:opacity-50">
-            {busy ? 'Connexion…' : 'Se connecter'}
-          </button>
-          {message && (
-            <p role="status" aria-live="polite" className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-center text-sm text-rose-700">{message}</p>
-          )}
-        </form>
-        <p className="mt-6 text-center text-xs text-slate-400">BVRM Investissement — console d’administration</p>
+    <main className="flex min-h-screen items-center justify-center bg-[linear-gradient(180deg,#f6f8fb_0%,#eaeff5_100%)] px-4 py-10">
+      <div className="grid w-full max-w-[880px] overflow-hidden rounded-2xl border border-[#e5eaf0] bg-white shadow-[0_30px_90px_-30px_#0a2f5c40] lg:grid-cols-[1.05fr_1fr]">
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-[linear-gradient(160deg,#07234a_0%,#0a2f5c_60%,#0d4276_100%)] p-9 text-white lg:flex">
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(#ffffff05_1px,transparent_1px),linear-gradient(90deg,#ffffff05_1px,transparent_1px)] bg-[size:38px_38px]" />
+          <div aria-hidden className="pointer-events-none absolute -right-24 -top-32 h-[320px] w-[320px] rotate-[25deg] rounded-[45%] border border-[#ffffff12]" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 h-[300px] w-[300px] rounded-full bg-[#c9a22708]" />
+          <div className="relative">
+            <img src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" className="size-14 rounded-2xl object-contain ring-1 ring-white/25" />
+            <p className="mt-6 text-[9px] font-[750] uppercase tracking-[2px] text-[#e0c46c]">Console d’administration</p>
+            <h1 className="mt-2 text-[26px] font-bold leading-[1.25] tracking-[-0.02em]">Back-office BVRM</h1>
+            <p className="mt-3 max-w-[300px] text-xs leading-[1.8] text-[#b9c9dd]">Pilotez les dépôts, les retraits et les dossiers KYC des investisseurs depuis une console unique.</p>
+          </div>
+          <ul className="relative mt-8 flex flex-col gap-3.5 text-[11px] font-semibold text-[#c8d6e5]">
+            <li className="flex items-center gap-2.5"><ShieldCheck size={15} className="shrink-0 text-[#c9a227]" /> Accès strictement réservé aux administrateurs.</li>
+            <li className="flex items-center gap-2.5"><Clock size={15} className="shrink-0 text-[#c9a227]" /> Chaque connexion est consignée et horodatée.</li>
+            <li className="flex items-center gap-2.5"><Bell size={15} className="shrink-0 text-[#c9a227]" /> Les demandes en attente sont notifiées en temps réel.</li>
+          </ul>
+          <p className="relative mt-8 text-[9px] font-bold uppercase tracking-[1.6px] text-[#6d87a6]">BVRM Investissement — sécurité</p>
+        </aside>
+        <section className="p-8 max-[760px]:p-6">
+          <div className="mb-6 flex flex-col items-center gap-2.5 text-center lg:hidden">
+            <img src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={64} height={64} className="h-14 w-14 rounded-2xl object-contain shadow-md ring-1 ring-[#0a2f5c]/10" />
+          </div>
+          <span className="mb-2 block text-[9px] font-[750] uppercase tracking-[1.8px] text-[#a4862a]">Connexion sécurisée</span>
+          <h2 className="text-[21px] font-bold tracking-[-0.02em] text-[#0a2f5c]">Espace administrateur</h2>
+          <p className="mt-1.5 text-xs leading-[1.7] text-[#77818f]">Saisissez vos identifiants pour ouvrir la console.</p>
+          <form onSubmit={submit('login')} className="mt-7">
+            <label className="block text-[10px] font-semibold uppercase tracking-[0.9px] text-[#5c6b7d]">
+              Adresse e-mail
+              <input name="email" type="email" required autoComplete="username" placeholder="admin@exemple.com" className={loginField} />
+            </label>
+            <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.9px] text-[#5c6b7d]">
+              Mot de passe
+              <div className="relative mt-2 flex items-center">
+                <input name="password" type={showPassword ? 'text' : 'password'} required autoComplete="current-password" className={`${loginField} pr-12`} />
+                <button
+                  type="button"
+                  className="absolute right-1.5 top-1/2 grid -translate-y-1/2 cursor-pointer place-items-center rounded-[5px] p-2 text-[#687789] transition-colors hover:bg-[#edf2f7] hover:text-[#0a2f5c] focus-ring"
+                  onClick={() => setShowPassword(v => !v)}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </label>
+            <button type="submit" disabled={busy}
+              className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0a2f5c] py-3 text-xs font-bold text-white shadow-[0_12px_30px_-12px_#0a2f5caa] transition-colors hover:bg-[#12457f] focus-ring disabled:cursor-not-allowed disabled:opacity-50">
+              {busy ? 'Connexion…' : 'Se connecter'} {!busy && <ArrowRight size={15} />}
+            </button>
+            {message && (
+              <p role="alert" aria-live="polite" className="mt-4 rounded-lg border border-[#f1c4bf] bg-[#fff7f6] px-3 py-2.5 text-center text-xs font-semibold text-[#b42318]">{message}</p>
+            )}
+          </form>
+          <p className="mt-7 border-t border-[#eef2f6] pt-5 text-center text-[10px] leading-[1.7] text-[#8b98a7]">BVRM Investissement — console d’administration.<br />Toute tentative d’accès est enregistrée.</p>
+        </section>
       </div>
     </main>
   );
@@ -264,105 +313,108 @@ export default function Admin() {
         </div>
       </div>
 
-      <header className="fixed inset-x-0 top-[43px] z-50 h-[88px] border-b border-[#edf0f4] bg-white max-[760px]:top-9 max-[760px]:h-[70px]">
-        <div className="mx-auto flex h-full max-w-[1240px] items-center gap-9 px-[28px] max-[1250px]:gap-6 max-[1000px]:gap-5 max-[760px]:gap-2.5 max-[760px]:px-5">
-          <button
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#0a2f5c] transition hover:bg-[#f1f5f9]"
-            aria-label={sidebarOpen ? 'Masquer la barre latérale' : 'Afficher la barre latérale'}
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen(v => !v)}>
-            {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-          <div className="flex items-center gap-2.5 text-left text-[29px] font-[850] leading-none tracking-[2px] text-[#0a2f5c] max-[1000px]:text-2xl max-[760px]:gap-2 max-[760px]:text-[20px]" suppressHydrationWarning>
-            <img className="block size-16 shrink-0 rounded-full object-contain max-[760px]:size-12" src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={64} height={64} />
-            <span>BVRM<small className="mt-[7px] block text-[8px] tracking-[2.3px]">INVESTISSEMENT</small></span>
+      <header className="sticky top-9 z-[60] flex h-16 items-center gap-2.5 border-b border-[#e6ebf1] bg-white/92 px-4 backdrop-blur-md lg:top-[43px] lg:px-7">
+        <button
+          className="flex cursor-pointer items-center justify-center rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-[#0a2f5c] transition-colors duration-150 hover:bg-[#f6f9fc] focus-ring"
+          aria-label={sidebarOpen ? 'Masquer la barre latérale' : 'Afficher la barre latérale'}
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen(v => !v)}
+        >
+          <Menu size={19} />
+        </button>
+        <span className="hidden h-6 w-px bg-[#e6ebf1] lg:block" />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <img src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" className="size-9 shrink-0 rounded-full object-contain" />
+          <div className="hidden min-w-0 leading-tight sm:block">
+            <strong className="block truncate text-[13px] font-bold tracking-[0.4px] text-[#0a2f5c]">Back-office</strong>
+            <small className="block text-[9px] font-semibold uppercase tracking-[1.4px] text-[#a4862a]">{navItems.find(i => i.id === section)?.label}</small>
           </div>
-          <div className="ml-auto flex items-center gap-1.5">
-            <div className="relative">
-              <button
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#0a2f5c] transition hover:bg-[#f1f5f9]"
-                aria-label={`Notifications : ${pending.length} demande(s) en attente`}
-                aria-expanded={openMenu === 'bell'}
-                onClick={() => setOpenMenu(m => m === 'bell' ? 'none' : 'bell')}>
-                <Bell size={18} />
-                {pending.length > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#c9a227] px-1 text-[10px] font-bold leading-none text-[#102f52]">
-                    {pending.length}
-                  </span>
-                )}
-              </button>
-              {openMenu === 'bell' && (
-                <>
-                  <button className="fixed inset-0 z-40 cursor-default" aria-label="Fermer les notifications" onClick={() => setOpenMenu('none')} />
-                  <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[320px] overflow-hidden rounded-2xl border border-[#e5eaf0] bg-white shadow-[0_18px_45px_#0a2f5c26]">
-                    <div className="flex items-center justify-between border-b border-[#eef2f7] px-4 py-3">
-                      <p className="text-xs font-bold uppercase tracking-[1.1px] text-[#77818f]">Notifications</p>
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-200/70">{pending.length} en attente</span>
-                    </div>
-                    <ul className="max-h-[280px] overflow-y-auto">
+        </div>
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+          <span className="hidden items-center gap-2 text-[11px] font-semibold text-[#5c6b7d] md:flex">
+            <Clock size={14} className="text-[#a4862a]" />
+            <span className={num}>{time || '--:--:--'}</span>
+            <small className="text-[8px] font-bold tracking-[1.2px] text-[#a6b2c1]">ABIDJAN</small>
+          </span>
+          <span className="hidden h-6 w-px bg-[#e6ebf1] md:block" />
+          <div className="relative">
+            <button
+              className="relative flex cursor-pointer items-center justify-center rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-[#0a2f5c] transition-colors duration-150 hover:bg-[#f6f9fc] focus-ring"
+              aria-label={`Notifications : ${pending.length} demande(s) en attente`}
+              aria-expanded={openMenu === 'bell'}
+              onClick={() => setOpenMenu(m => m === 'bell' ? 'none' : 'bell')}
+            >
+              <Bell size={17} />
+              {pending.length > 0 && <span className="absolute -right-1 -top-1 flex size-[17px] items-center justify-center rounded-full bg-[#dc2626] text-[8px] font-bold text-white">{pending.length}</span>}
+            </button>
+            {openMenu === 'bell' && (
+              <>
+                <button className="fixed inset-0 z-[75] cursor-default" aria-label="Fermer les notifications" onClick={() => setOpenMenu('none')} />
+                <div className="absolute right-0 top-[calc(100%+12px)] z-[80] w-[380px] max-w-[calc(100vw-24px)] animate-slide-down overflow-hidden rounded-xl border border-[#e6ebf1] bg-white shadow-[0_25px_70px_#0a2f5c2e]">
+                  <div className="flex items-center justify-between border-b border-[#eef2f6] px-4 py-3">
+                    <strong className="text-[11px] font-bold uppercase tracking-[1px] text-[#0a2f5c]">Notifications</strong>
+                    {pending.length > 0 && <span className="text-[10px] font-semibold text-[#a4862a]">{pending.length} en attente</span>}
+                  </div>
+                  {pending.length ? (
+                    <ul className="max-h-[320px] overflow-y-auto">
                       {pending.slice(0, 5).map(r => (
                         <li key={r.id}>
-                          <button className="flex w-full items-start gap-3 border-b border-[#f4f7fa] px-4 py-3 text-left transition hover:bg-[#f8fafc]" onClick={() => openRequest(r.id)}>
-                            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                              {r.kind === 'deposit' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
-                            </span>
+                          <button
+                            className="flex w-full cursor-pointer items-start gap-3 border-b border-[#f1f4f8] px-4 py-3.5 text-left transition-colors hover:bg-[#f6f9fc] focus-ring"
+                            onClick={() => openRequest(r.id)}
+                          >
+                            <span className={`mt-0.5 size-2 shrink-0 rounded-full ${r.kind === 'withdrawal' ? 'bg-[#dc2626]' : 'bg-[#c9a227]'}`} />
                             <span className="min-w-0">
-                              <span className="block truncate text-xs font-bold text-[#0a2f5c]">{kindLabel(r)} · {r.amount ? `${fmt(Number(r.amount))} FCFA` : '—'}</span>
-                              <span className="block truncate text-[11px] text-slate-500">{r.first_name} {r.last_name}</span>
-                              {r.serial_code && <code className="text-[10px] font-semibold tracking-wide text-[#a4862a]">{r.serial_code}</code>}
+                              <strong className="block text-[11px] font-bold text-[#26374d]">{kindLabel(r)} · {r.amount ? `${fmt(Number(r.amount))} FCFA` : '—'}</strong>
+                              <span className="mt-0.5 block text-[10px] leading-[1.6] text-[#77818f]">{r.first_name} {r.last_name}{r.serial_code ? ` · ${r.serial_code}` : ''}</span>
                             </span>
+                            <ChevronRight size={14} className="ml-auto mt-1 shrink-0 text-[#a6b2c1]" />
                           </button>
                         </li>
                       ))}
-                      {!pending.length && (
-                        <li className="px-4 py-8 text-center text-xs text-slate-400">Aucune demande en attente. Tout est à jour.</li>
-                      )}
                     </ul>
-                    <button
-                      className="w-full border-t border-[#eef2f7] bg-[#f8fafc] px-4 py-3 text-xs font-bold text-[#0a2f5c] transition hover:bg-[#f1f5f9]"
-                      onClick={() => { setFilters({ ...emptyFilters, status: 'pending' }); goTo('transactions'); }}>
-                      Traiter les demandes
-                    </button>
+                  ) : (
+                    <p className="px-4 py-7 text-center text-[11px] text-[#8b98a7]">Aucune notification. Tout est en ordre.</p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          <div className="relative">
+            <button
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-white py-1.5 pl-1.5 pr-2.5 transition-colors duration-150 hover:bg-[#f6f9fc] focus-ring"
+              aria-label="Menu du compte"
+              aria-expanded={openMenu === 'user'}
+              onClick={() => setOpenMenu(m => m === 'user' ? 'none' : 'user')}
+            >
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#0a2f5c] text-[10px] font-bold text-[#e0c46c]">{email.charAt(0).toUpperCase()}</span>
+              <span className="hidden min-w-0 text-left leading-tight sm:block">
+                <strong className="block max-w-[130px] truncate text-[11px] font-bold text-[#26374d]">{email}</strong>
+                <small className="block text-[9px] text-[#8794a5]">Administrateur</small>
+              </span>
+            </button>
+            {openMenu === 'user' && (
+              <>
+                <button className="fixed inset-0 z-[75] cursor-default" aria-label="Fermer le menu du compte" onClick={() => setOpenMenu('none')} />
+                <div className="absolute right-0 top-[calc(100%+12px)] z-[80] w-[290px] max-w-[calc(100vw-24px)] animate-slide-down overflow-hidden rounded-xl border border-[#e6ebf1] bg-white shadow-[0_25px_70px_#0a2f5c2e]">
+                  <div className="border-b border-[#eef2f6] px-4 py-4">
+                    <strong className="block truncate text-[12px] font-bold text-[#0a2f5c]">{email}</strong>
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#fdf6e3] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.7px] text-[#8a6d1a]"><ShieldCheck size={11} /> Administrateur</span>
                   </div>
-                </>
-              )}
-            </div>
-            <div className="hidden h-6 w-px bg-[#e5eaf0] sm:block" />
-            <div className="relative">
-              <button
-                className="flex items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-3 transition hover:bg-[#f1f5f9]"
-                aria-expanded={openMenu === 'user'}
-                onClick={() => setOpenMenu(m => m === 'user' ? 'none' : 'user')}>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[linear-gradient(160deg,#0a2f5c,#0d3a68)] text-xs font-bold text-[#dbb942]">
-                  {email.charAt(0).toUpperCase()}
-                </span>
-                <span className="hidden max-w-[180px] truncate text-xs font-semibold text-[#0a2f5c] sm:block">{email}</span>
-              </button>
-              {openMenu === 'user' && (
-                <>
-                  <button className="fixed inset-0 z-40 cursor-default" aria-label="Fermer le menu utilisateur" onClick={() => setOpenMenu('none')} />
-                  <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[260px] overflow-hidden rounded-2xl border border-[#e5eaf0] bg-white shadow-[0_18px_45px_#0a2f5c26]">
-                    <div className="border-b border-[#eef2f7] px-4 py-3">
-                      <p className="break-all text-xs font-bold text-[#0a2f5c]">{email}</p>
-                      <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#c9a227]/15 px-2.5 py-1 text-[10px] font-bold text-[#a4862a] ring-1 ring-[#c9a227]/40">Administrateur</span>
-                    </div>
-                    <button disabled={busy} onClick={() => post({ action: 'logout' })}
-                      className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-xs font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50">
+                  <div className="p-1.5">
+                    <button className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-[#b42323] transition-colors hover:bg-[#fdecec] focus-ring disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => { setOpenMenu('none'); setConfirmLogout(true); }}>
                       <LogOut size={15} /> Se déconnecter
                     </button>
                   </div>
-                </>
-              )}
-            </div>
-            <Button className="gap-3.5 px-[17px] py-3" disabled={busy} onClick={() => post({ action: 'logout' })} suppressHydrationWarning>
-              Se déconnecter <LogOut size={15} />
-            </Button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </header>
 
       <aside
-        className={`fixed bottom-0 left-0 top-[131px] z-40 flex max-[760px]:top-[106px] flex-col w-[272px] overflow-y-auto bg-[linear-gradient(168deg,#061c38_0%,#0a2f5c_55%,#0d3a68_100%)] text-[#f0f4f8] shadow-[18px_0_45px_#0a2f5c1a] transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed bottom-0 left-0 top-[100px] z-40 flex flex-col w-[272px] overflow-y-auto bg-[linear-gradient(168deg,#061c38_0%,#0a2f5c_55%,#0d3a68_100%)] text-[#f0f4f8] shadow-[18px_0_45px_#0a2f5c1a] transition-transform duration-300 ease-out lg:top-[107px] ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
         aria-label="Navigation du back-office"
         inert={!sidebarOpen}>
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
@@ -396,18 +448,18 @@ export default function Admin() {
           })}
         </nav>
         <div className="border-t border-white/10 p-3">
-          <button disabled={busy} onClick={() => post({ action: 'logout' })}
-            className="flex w-full items-center gap-3 rounded-xl border border-white/15 px-3.5 py-2.5 text-[11px] font-bold text-[#c8d6e5] transition-colors duration-200 hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
+          <button disabled={busy} onClick={() => setConfirmLogout(true)}
+            className="flex w-full items-center gap-3 rounded-xl border border-white/15 px-3.5 py-2.5 text-[11px] font-bold text-[#c8d6e5] transition-colors duration-200 hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
             <LogOut size={15} /> Se déconnecter
           </button>
         </div>
       </aside>
 
       {sidebarOpen && (
-        <button className="fixed inset-0 top-[131px] z-30 cursor-default max-[760px]:top-[106px] bg-[#0a2f5c]/45 backdrop-blur-[2px] lg:hidden" aria-label="Fermer la barre latérale" onClick={() => setSidebarOpen(false)} />
+        <button className="fixed inset-0 top-[100px] z-30 cursor-default bg-[#0a2f5c]/45 backdrop-blur-[2px] lg:hidden lg:top-[107px]" aria-label="Fermer la barre latérale" onClick={() => setSidebarOpen(false)} />
       )}
 
-      <div className={`flex min-h-[calc(100vh-131px)] flex-col bg-[#f6f8fb] pt-[88px] transition-[padding] duration-300 ease-out max-[760px]:min-h-[calc(100vh-106px)] max-[760px]:pt-[70px] ${sidebarOpen ? sidebarWidth : 'lg:pl-0'}`}>
+      <div className={`flex min-h-[calc(100vh-43px)] flex-col bg-[#f6f8fb] transition-[padding] duration-300 ease-out ${sidebarOpen ? sidebarWidth : 'lg:pl-0'}`}>
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-6">
           {message && (
             <p role="status" aria-live="polite"
@@ -832,6 +884,34 @@ export default function Admin() {
         </main>
         <footer className="py-6 text-center text-xs text-slate-400">BVRM Investissement — console d’administration</footer>
       </div>
+
+      <Dialog.Root open={confirmLogout} onOpenChange={o => { if (!o) setConfirmLogout(false); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[90] animate-fade-in bg-[#052142b3] backdrop-blur-[6px]" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[95] w-[520px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 animate-modal-in rounded-2xl bg-white p-7 shadow-[0_30px_120px_#041a3766] max-[760px]:p-5">
+            <Dialog.Close className="absolute right-4 top-4 cursor-pointer rounded-md p-1.5 text-[#8e9bad] transition-colors hover:bg-[#f1f4f8] hover:text-[#0a2f5c] focus-ring" aria-label="Fermer"><X size={18} /></Dialog.Close>
+            <span className="mb-2.5 block text-[9px] font-[750] uppercase tracking-[1.8px] text-[#a4862a]">Session</span>
+            <Dialog.Title className="mb-3 pr-8 text-[21px] font-bold leading-[1.25] tracking-[-0.02em] text-[#0a2f5c]">Se déconnecter du back-office ?</Dialog.Title>
+            <Dialog.Description className="text-xs leading-[1.75] text-[#77818f]">
+              Vous devrez saisir vos identifiants pour accéder à nouveau à la console d’administration.
+            </Dialog.Description>
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                className="cursor-pointer rounded-lg border border-[#dde5ed] bg-white px-4 py-2.5 text-xs font-bold text-[#33455c] transition-colors hover:bg-[#f6f9fc] focus-ring disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={busy}
+                onClick={() => setConfirmLogout(false)}>
+                Annuler
+              </button>
+              <button
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#b42323] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#9c1d1d] focus-ring disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={busy}
+                onClick={logout}>
+                <LogOut size={14} /> {busy ? 'Déconnexion…' : 'Se déconnecter'}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </>
   );
 }
