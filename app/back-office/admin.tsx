@@ -6,7 +6,8 @@ import {
   ChevronRight, Hourglass, Inbox, LayoutDashboard, LogOut, Menu, RotateCcw,
   Search, ShieldCheck, Wallet, X,
 } from 'lucide-react';
-import { fmt } from '../data';
+import { fmt, indices, stocks, variation } from '../data';
+import { Button } from '../../components/ui/button';
 
 type Request = {
   id: string; kind: string; amount: string | null; channel: string | null;
@@ -69,6 +70,7 @@ export default function Admin() {
   const [section, setSection] = useState<SectionId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [openMenu, setOpenMenu] = useState<'none' | 'bell' | 'user'>('none');
+  const [time, setTime] = useState('');
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [kycFilters, setKycFilters] = useState({ query: '', status: 'all' });
   const [highlightId, setHighlightId] = useState('');
@@ -88,6 +90,13 @@ export default function Admin() {
   }, []);
 
   useEffect(() => { load().catch(() => setState('login')); }, [load]);
+
+  useEffect(() => {
+    const clock = () => setTime(new Date().toLocaleTimeString('fr-FR', { timeZone: 'Africa/Abidjan' }));
+    clock();
+    const id = setInterval(clock, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -190,7 +199,6 @@ export default function Admin() {
     </main>
   );
 
-  const currentLabel = navItems.find(n => n.id === section)?.label ?? '';
   const creditedTotal = requests
     .filter(r => r.kind === 'deposit' && r.status === 'completed')
     .reduce((sum, r) => sum + Number(r.amount ?? 0), 0);
@@ -229,24 +237,30 @@ export default function Admin() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center gap-3 border-b border-[#e5eaf0] bg-white/90 px-4 backdrop-blur-md sm:px-6">
-        <button
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e5eaf0] text-[#0a2f5c] transition hover:bg-slate-50"
-          aria-label={sidebarOpen ? 'Masquer la barre latérale' : 'Afficher la barre latérale'}
-          aria-expanded={sidebarOpen}
-          onClick={() => setSidebarOpen(v => !v)}>
-          {sidebarOpen ? <X size={19} /> : <Menu size={19} />}
-        </button>
-        <div className="hidden h-6 w-px bg-[#e5eaf0] sm:block" />
-        <img src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={36} height={36} className="h-9 w-9 rounded-lg ring-1 ring-[#0a2f5c]/10 sm:hidden" />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold leading-tight text-[#0a2f5c]">BVRM <span className="font-normal text-slate-400">· Back-office</span></p>
-          <p className="truncate text-[11px] text-slate-400">Dashboard / {currentLabel}</p>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
+      <header>
+        <div className="nav-inner">
+          <button
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#0a2f5c] transition hover:bg-[#f1f5f9]"
+            aria-label={sidebarOpen ? 'Masquer la barre latérale' : 'Afficher la barre latérale'}
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(v => !v)}>
+            {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <div className="brand" suppressHydrationWarning>
+            <img className="brand-logo" src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={64} height={64} />
+            <span>BVRM<small>INVESTISSEMENT</small></span>
+          </div>
+          <nav aria-label="Sections du back-office">
+            {navItems.map(({ id, label }) => (
+              <button key={id} className={id === section ? 'nav-active' : ''} aria-current={id === section ? 'page' : undefined}
+                onClick={() => goTo(id)} suppressHydrationWarning>
+                {label}
+              </button>
+            ))}
+          </nav>
           <div className="relative">
             <button
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e5eaf0] text-[#0a2f5c] transition hover:bg-slate-50"
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#0a2f5c] transition hover:bg-[#f1f5f9]"
               aria-label={`Notifications : ${pending.length} demande(s) en attente`}
               aria-expanded={openMenu === 'bell'}
               onClick={() => setOpenMenu(m => m === 'bell' ? 'none' : 'bell')}>
@@ -296,7 +310,7 @@ export default function Admin() {
           <div className="hidden h-6 w-px bg-[#e5eaf0] sm:block" />
           <div className="relative">
             <button
-              className="flex items-center gap-2.5 rounded-xl border border-[#e5eaf0] py-1.5 pl-1.5 pr-3 transition hover:bg-slate-50"
+              className="flex items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-3 transition hover:bg-[#f1f5f9]"
               aria-expanded={openMenu === 'user'}
               onClick={() => setOpenMenu(m => m === 'user' ? 'none' : 'user')}>
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[linear-gradient(160deg,#0a2f5c,#0d3a68)] text-xs font-bold text-[#dbb942]">
@@ -320,11 +334,39 @@ export default function Admin() {
               </>
             )}
           </div>
+          <Button className="nav-cta" disabled={busy} onClick={() => post({ action: 'logout' })} suppressHydrationWarning>
+            Se déconnecter <LogOut size={15} />
+          </Button>
         </div>
       </header>
+      <div className="ticker">
+        <div className="clock">
+          <span className="pulse-dot" />
+          {time || '--:--:--'} <small>ABIDJAN</small>
+        </div>
+        <div className="ticker-window">
+          <div className="ticker-track">
+            {[0, 1].map(copy => (
+              <div className="ticker-group" key={copy}>
+                {indices.map(s => (
+                  <span key={s.code}>
+                    <b>{s.name}</b> {fmt(s.price)} <em>{variation(s.change)}</em>
+                  </span>
+                ))}
+                {stocks.map(s => (
+                  <span key={s.code}>
+                    <b>{s.code}</b> {fmt(s.price)}{' '}
+                    <em className={s.change < 0 ? 'down' : s.change === 0 ? 'flat' : ''}>{variation(s.change)}</em>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <aside
-        className={`fixed bottom-0 left-0 top-16 z-40 flex w-[272px] flex-col overflow-y-auto bg-[linear-gradient(168deg,#061c38_0%,#0a2f5c_55%,#0d3a68_100%)] text-[#f0f4f8] shadow-[18px_0_45px_#0a2f5c1a] transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed bottom-0 left-0 top-[131px] z-40 flex max-[760px]:top-[106px] flex-col w-[272px] overflow-y-auto bg-[linear-gradient(168deg,#061c38_0%,#0a2f5c_55%,#0d3a68_100%)] text-[#f0f4f8] shadow-[18px_0_45px_#0a2f5c1a] transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
         aria-label="Navigation du back-office"
         inert={!sidebarOpen}>
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
@@ -367,10 +409,10 @@ export default function Admin() {
       </aside>
 
       {sidebarOpen && (
-        <button className="fixed inset-0 top-16 z-30 cursor-default bg-[#0a2f5c]/45 backdrop-blur-[2px] lg:hidden" aria-label="Fermer la barre latérale" onClick={() => setSidebarOpen(false)} />
+        <button className="fixed inset-0 top-[131px] z-30 cursor-default max-[760px]:top-[106px] bg-[#0a2f5c]/45 backdrop-blur-[2px] lg:hidden" aria-label="Fermer la barre latérale" onClick={() => setSidebarOpen(false)} />
       )}
 
-      <div className={`flex min-h-screen flex-col bg-[#f6f8fb] pt-16 transition-[padding] duration-300 ease-out ${sidebarOpen ? sidebarWidth : 'lg:pl-0'}`}>
+      <div className={`flex min-h-[calc(100vh-131px)] flex-col bg-[#f6f8fb] transition-[padding] duration-300 ease-out max-[760px]:min-h-[calc(100vh-106px)] ${sidebarOpen ? sidebarWidth : 'lg:pl-0'}`}>
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-6">
           {message && (
             <p role="status" aria-live="polite"
