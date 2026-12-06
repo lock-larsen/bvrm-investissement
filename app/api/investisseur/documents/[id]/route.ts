@@ -1,10 +1,17 @@
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { sessionAccount } from '../../../../../lib/db';
+import { AuthUnavailableError } from '../../../../../lib/auth';
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const account = await sessionAccount();
+  let account: Awaited<ReturnType<typeof sessionAccount>>;
+  try {
+    account = await sessionAccount();
+  } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    return Response.json({ error: 'Vérification de session temporairement indisponible. Réessayez dans quelques instants.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+  }
   if (!account) return Response.json({ error: 'Connexion requise.' }, { status: 401, headers: { 'Cache-Control': 'private, no-store' } });
   const { id } = await params;
   if (!UUID.test(id)) return Response.json({ error: 'Pièce introuvable en base.' }, { status: 404 });
