@@ -449,6 +449,36 @@ export default function Site({
       setOrderBusy(false);
     }
   }
+  const marketTabs = (active: "Actions" | "Obligations") => (
+    <div className="flex h-[53px] items-stretch gap-[26px] border-b border-[#e8edf2] px-[23px] max-[760px]:h-12 max-[760px]:gap-[22px] max-[760px]:px-[15px]">
+      {["Actions", "Obligations"].map((tab) =>
+        tab === active ? (
+          <button
+            key={tab}
+            className="relative flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#c9a227] after:content-[''] focus-ring"
+          >
+            {tab}
+            {tab === "Actions" && (
+              <span className="rounded bg-[#edf1f6] px-[5px] py-px text-[8px]">
+                48
+              </span>
+            )}
+          </button>
+        ) : (
+          <button
+            key={tab}
+            className="relative flex cursor-pointer items-center gap-2 text-[11px] text-[#96a0ad] focus-ring"
+            onClick={() => nav(tab)}
+          >
+            {tab} <ArrowUpRight size={14} />
+          </button>
+        ),
+      )}
+      <small className="ml-auto self-center text-[8px] text-[#9aa4b0] max-[760px]:hidden">
+        Clôture du {sessionDate}
+      </small>
+    </div>
+  );
   const table = (topClass: string) => (
     <section className={topClass} id="cotations">
       <div data-reveal className={`${revealClass} ${sectionHeadingClass}`}>
@@ -467,23 +497,7 @@ export default function Site({
         data-reveal
         className={`${revealClass} overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]`}
       >
-        <div className="flex h-[53px] items-stretch gap-[26px] border-b border-[#e8edf2] px-[23px] max-[760px]:h-12 max-[760px]:gap-[22px] max-[760px]:px-[15px]">
-          <button className="relative flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#c9a227] after:content-[''] focus-ring">
-            Actions{" "}
-            <span className="rounded bg-[#edf1f6] px-[5px] py-px text-[8px]">
-              48
-            </span>
-          </button>
-          <button
-            className="relative flex cursor-pointer items-center gap-2 text-[11px] text-[#96a0ad] focus-ring"
-            onClick={() => nav("Obligations")}
-          >
-            Obligations <ArrowUpRight size={14} />
-          </button>
-          <small className="ml-auto self-center text-[8px] text-[#9aa4b0] max-[760px]:hidden">
-            Clôture du {sessionDate}
-          </small>
-        </div>
+        {marketTabs("Actions")}
         <div className="flex gap-3 bg-[#fdfefe] px-[22px] py-[18px] max-[760px]:flex-wrap max-[760px]:gap-[9px] max-[760px]:p-[14px]">
           <label className="flex max-w-[375px] flex-1 items-center gap-[9px] rounded-md border border-[#e5eaf0] bg-white px-3 text-[#9aa5b1] max-[760px]:w-full max-[760px]:max-w-none max-[760px]:flex-none max-[760px]:basis-full">
             <Search size={17} />
@@ -1430,7 +1444,9 @@ export default function Site({
                 Explorez la dette des États et entreprises de la région. Les
                 rendements affichés sont illustratifs et ne sont pas garantis.
               </p>
-              <div className="mt-[30px] overflow-x-auto rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]">
+              <div className="mt-[30px] overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]">
+                {marketTabs("Obligations")}
+                <div className="overflow-x-auto">
                 <table className="w-full border-collapse whitespace-nowrap text-left">
                   <thead>
                     <tr>
@@ -1477,6 +1493,7 @@ export default function Site({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
               <p className={mutedClass}>
                 Achat et vente autonomes dès le solde crédité · Frais totaux :
