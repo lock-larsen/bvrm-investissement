@@ -38,6 +38,7 @@ import {
 } from "./data";
 import { Button } from "../components/ui/button";
 import { CountNumber } from "../components/count-number";
+import Link from "next/link";
 
 type Stock = (typeof stocks)[number];
 const composite = { ...stocks[0], ...indices[0], name: "BRVM Composite" };
@@ -756,9 +757,12 @@ export default function Site({
             <Check size={16} className="text-[#b29847]" /> Vous gardez le
             contrôle
           </div>
-          <Button className="mt-[25px] w-full p-3! text-[9px]!">
+          <Link
+            href="/connexion"
+            className="bg-[#002e6a] text-white rounded-lg py-2 px-2.5 mt-[25px] w-full p-3! text-[9px]!"
+          >
             Commencer à investir <ArrowUpRight size={17} />
-          </Button>
+          </Link>
         </aside>
       </div>
     </section>
