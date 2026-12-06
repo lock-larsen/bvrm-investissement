@@ -126,7 +126,13 @@ export async function POST(request: Request) {
     if (code === '22023') return reply({ error: /FCFA/.test(message)
       ? message
       : 'Vérifiez la cotation, la quantité, le solde et les titres disponibles.' }, 409);
-    if (code === '23514') return reply({ error: 'Action refusée par la base : le nom légal ne peut plus être modifié une fois le dossier soumis.' }, 409);
+    if (code === '23514') return reply({ error: /solde insuffisant/.test(message)
+      ? 'Solde insuffisant : créditez votre compte depuis « Dépôt et retrait ».'
+      : /titres insuffisants/.test(message)
+      ? 'Titres insuffisants : vous ne détenez pas assez de titres pour cette vente.'
+      : /nom légal/.test(message)
+      ? 'Action refusée par la base : le nom légal ne peut plus être modifié une fois le dossier soumis.'
+      : 'Action refusée par la base.' }, 409);
     return reply({ error: 'Service temporairement indisponible.' }, 503);
   }
 }
