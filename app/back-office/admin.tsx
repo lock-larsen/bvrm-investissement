@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState, type ComponentType, type CSSP
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   ArrowDownLeft, ArrowUpRight, ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleDollarSign, Clock,
-  ChevronRight, Eye, EyeOff, Hourglass, Inbox, Landmark, LayoutDashboard, LogOut, Menu,
-  RotateCcw, Search, ShieldCheck, TrendingUp, Users, Wallet, X,
+  ChevronRight, Eye, EyeOff, Hourglass, Inbox, KeyRound, Landmark, LayoutDashboard, LogOut, Menu,
+  RotateCcw, Search, ShieldCheck, TrendingUp, UserPlus, UserRound, Users, Wallet, X,
 } from 'lucide-react';
 import { fmt, indices, stocks, variation } from '../data';
-import { countries } from '../../lib/onboarding';
+import { authRequest } from '../account-client';
+import { countries, isStrongPassword } from '../../lib/onboarding';
 import { RefreshButton } from '../../components/refresh-button';
 
 type Request = {
@@ -55,7 +56,8 @@ type InvestorDetail = {
   }[];
   orders: TradeOrder[];
 };
-type SectionId = 'overview' | 'transactions' | 'kyc' | 'orders' | 'investors';
+type StaffAdmin = { email: string; full_name: string; phone: string | null; created_at: string };
+type SectionId = 'overview' | 'transactions' | 'kyc' | 'orders' | 'investors' | 'admins' | 'profile';
 type Filters = { query: string; kind: string; channel: string; status: string; date: string };
 const emptyFilters: Filters = { query: '', kind: 'all', channel: 'all', status: 'all', date: '' };
 type OrderFilters = { query: string; side: string; kind: string; status: string };
@@ -66,6 +68,8 @@ const navItems: { id: SectionId; label: string; icon: ComponentType<{ size?: num
   { id: 'kyc', label: 'Validation KYC', icon: ShieldCheck },
   { id: 'orders', label: 'Ordres', icon: TrendingUp },
   { id: 'investors', label: 'Investisseurs', icon: Users },
+  { id: 'admins', label: 'Administrateurs', icon: UserPlus },
+  { id: 'profile', label: 'Mon profil', icon: UserRound },
 ];
 const channelLabel = (channel: string | null) => channel === 'mobile_money' ? 'Mobile Money' : channel === 'bank' ? 'Virement bancaire' : '—';
 const kindLabel = (r: Request) => r.kind === 'deposit' ? (r.is_activation ? 'Dépôt d’activation' : 'Dépôt') : 'Retrait';
@@ -107,6 +111,7 @@ const countryName = (code: string) =>
   (countries as Record<string, string>)[code] ?? code;
 const date = (value: string) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 const initials = (first: string, last: string) => `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+const nameInitials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase();
 const loginField = 'mt-2 block w-full rounded-lg border border-[#dde5ed] bg-white px-3.5 py-3 text-xs text-[#26374d] outline-none transition-colors placeholder:text-[#a6b2c1] focus:border-[#c9a227] focus:ring-2 focus:ring-[#c9a22729]';
 const num = '[font-variant-numeric:tabular-nums]';
 const controlClass = 'w-full rounded-xl border border-[#e5eaf0] bg-white px-3 py-2.5 text-xs font-semibold text-[#0a2f5c] outline-none transition focus:border-[#0a2f5c] focus:ring-2 focus:ring-[#0a2f5c]/15';
@@ -174,13 +179,29 @@ export default function Admin() {
   const knownRequests = useRef<Set<string> | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [me, setMe] = useState<{ email: string; full_name: string; phone: string | null } | null>(null);
+  const [admins, setAdmins] = useState<StaffAdmin[]>([]);
+  const [loginMode, setLoginMode] = useState<'login' | 'forgot' | 'reset'>('login');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [addAdminOpen, setAddAdminOpen] = useState(false);
+  const [addAdminError, setAddAdminError] = useState('');
 
   const load = useCallback(async () => {
     const r = await fetch('/api/back-office', { cache: 'no-store' });
     if (r.status === 401) { setState('login'); return; }
+    if (r.status === 403) {
+      await authRequest('sign-out', {}).catch(() => null);
+      setState('login');
+      setLoginMode('login');
+      setMessageType('error');
+      setMessage('Ce compte n\u2019est pas administrateur du back-office.');
+      return;
+    }
     if (!r.ok) throw Error('Back-office temporairement indisponible.');
     const data = await r.json();
-    setEmail(data.email);
+    setMe(data.me ?? null);
+    setAdmins(data.admins ?? []);
+    setEmail(data.me?.email ?? data.email ?? '');
     setRequests(data.requests);
     setKycCases(data.kycCases ?? []);
     setOrders(data.orders ?? []);
@@ -239,8 +260,8 @@ export default function Admin() {
     return () => clearTimeout(timer);
   }, [highlightId, section]);
 
-  async function post(data: Record<string, unknown>, confirmation = '') {
-    if (busy) return;
+  async function post(data: Record<string, unknown>, confirmation = ''): Promise<boolean> {
+    if (busy) return false;
     setBusy(true); setMessage('');
     try {
       const r = await fetch('/api/back-office', {
@@ -249,28 +270,130 @@ export default function Admin() {
       const result = await r.json().catch(() => ({}));
       if (!r.ok) throw Error(result?.error || 'Action indisponible.');
       if (confirmation) { setMessageType('ok'); setMessage(confirmation); }
-      if (data.action !== 'logout') await load();
+      await load();
+      return true;
     } catch (error) {
       setMessageType('error');
       setMessage(error instanceof Error ? error.message : 'Action indisponible.');
+      return false;
     } finally { setBusy(false); }
   }
 
-  const submit = (action: string) => (event: FormEvent<HTMLFormElement>) => {
+  async function submitLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const values = new FormData(event.currentTarget);
+    const password = String(values.get('password') ?? '');
+    setBusy(true); setMessage('');
+    try {
+      if (loginMode === 'login') {
+        unlockAudio();
+        const result = await authRequest('sign-in/email', { email: loginEmail.trim(), password });
+        if (!result.ok) {
+          setMessageType('error');
+          setMessage(result.status === 401 ? 'Adresse e-mail ou mot de passe incorrect.' : 'Connexion impossible. R\u00e9essayez dans un instant.');
+          return;
+        }
+        await load();
+      } else if (loginMode === 'forgot') {
+        await authRequest('email-otp/request-password-reset', { email: loginEmail.trim() });
+        setLoginMode('reset');
+        setMessageType('ok');
+        setMessage('Si un compte correspond \u00e0 cette adresse, un code de r\u00e9initialisation a \u00e9t\u00e9 envoy\u00e9.');
+      } else {
+        if (!isStrongPassword(password)) {
+          setMessageType('error');
+          setMessage('Le nouveau mot de passe doit contenir au moins 8 caract\u00e8res, une majuscule, une minuscule, un chiffre et un caract\u00e8re sp\u00e9cial.');
+          return;
+        }
+        const otp = String(values.get('otp') ?? '');
+        const result = await authRequest('email-otp/reset-password', { email: loginEmail.trim(), otp, password });
+        if (!result.ok) {
+          setMessageType('error');
+          setMessage('R\u00e9initialisation impossible. V\u00e9rifiez le code ou demandez-en un nouveau.');
+          return;
+        }
+        setLoginMode('login');
+        setMessageType('ok');
+        setMessage('Mot de passe r\u00e9initialis\u00e9. Connectez-vous.');
+      }
+    } catch {
+      setMessageType('error');
+      setMessage('Service temporairement indisponible. R\u00e9essayez dans un instant.');
+    } finally { setBusy(false); }
+  }
+
+  async function submitProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const v = new FormData(event.currentTarget);
-    if (action === 'login') unlockAudio();
-    post({ action, email: v.get('email'), password: v.get('password') });
-  };
+    await post({ action: 'update-profile', full_name: v.get('full_name'), phone: v.get('phone') }, 'Profil mis \u00e0 jour.');
+  }
+
+  async function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const v = new FormData(event.currentTarget);
+    const currentPassword = String(v.get('currentPassword') ?? '');
+    const newPassword = String(v.get('newPassword') ?? '');
+    if (newPassword !== String(v.get('confirm') ?? '')) {
+      setMessageType('error');
+      setMessage('Le nouveau mot de passe et sa confirmation diff\u00e8rent.');
+      return;
+    }
+    if (!isStrongPassword(newPassword)) {
+      setMessageType('error');
+      setMessage('Le nouveau mot de passe doit contenir au moins 8 caract\u00e8res, une majuscule, une minuscule, un chiffre et un caract\u00e8re sp\u00e9cial.');
+      return;
+    }
+    setBusy(true); setMessage('');
+    try {
+      const result = await authRequest('change-password', { currentPassword, newPassword, revokeOtherSessions: true });
+      if (!result.ok) throw Error('Mot de passe actuel incorrect ou changement impossible. R\u00e9essayez.');
+      setMessageType('ok');
+      setMessage('Mot de passe modifi\u00e9. Vos autres sessions ont \u00e9t\u00e9 ferm\u00e9es.');
+      (event.target as HTMLFormElement).reset();
+    } catch (error) {
+      setMessageType('error');
+      setMessage(error instanceof Error ? error.message : 'Changement de mot de passe impossible.');
+    } finally { setBusy(false); }
+  }
+
+  async function submitCreateAdmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const v = new FormData(event.currentTarget);
+    const email = String(v.get('email') ?? '').trim();
+    const fullName = String(v.get('full_name') ?? '').trim();
+    const phone = String(v.get('phone') ?? '').trim();
+    const password = String(v.get('password') ?? '');
+    setAddAdminError('');
+    if (!isStrongPassword(password)) {
+      setAddAdminError('Le mot de passe doit contenir au moins 8 caract\u00e8res, une majuscule, une minuscule, un chiffre et un caract\u00e8re sp\u00e9cial.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await fetch('/api/back-office', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create-admin', email, full_name: fullName, phone, password }),
+      });
+      const result = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error(result?.error || 'Cr\u00e9ation impossible.');
+      setAddAdminOpen(false);
+      setMessageType('ok');
+      setMessage('Administrateur cr\u00e9\u00e9 : son compte Neon Auth porte le r\u00f4le admin, avec les m\u00eames privil\u00e8ges que le v\u00f4tre.');
+      await load();
+    } catch (error) {
+      setAddAdminError(error instanceof Error ? error.message : 'Cr\u00e9ation impossible.');
+    } finally { setBusy(false); }
+  }
 
   async function logout() {
     if (busy) return;
     setBusy(true); setMessage('');
     try {
-      const r = await fetch('/api/back-office', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }),
-      });
-      if (!r.ok) throw Error('Déconnexion indisponible. Réessayez dans un instant.');
+      const result = await authRequest('sign-out', {});
+      if (!result.ok) throw Error('Déconnexion indisponible. Réessayez dans un instant.');
     } catch (error) {
       setBusy(false);
       setMessageType('error');
@@ -385,34 +508,77 @@ export default function Admin() {
             <img src="/logo-bvrm.jpg" alt="Logo BVRM Investissement" width={64} height={64} className="h-14 w-14 rounded-2xl object-contain shadow-md ring-1 ring-[#0a2f5c]/10" />
           </div>
           <span className="mb-2 block text-[9px] font-[750] uppercase tracking-[1.8px] text-[#a4862a]">Connexion sécurisée</span>
-          <h2 className="text-[21px] font-bold tracking-[-0.02em] text-[#0a2f5c]">Espace administrateur</h2>
-          <p className="mt-1.5 text-xs leading-[1.7] text-[#77818f]">Saisissez vos identifiants pour ouvrir la console.</p>
-          <form onSubmit={submit('login')} className="mt-7">
+          <h2 className="text-[21px] font-bold tracking-[-0.02em] text-[#0a2f5c]">
+            {loginMode === 'login' ? 'Espace administrateur' : 'Réinitialiser le mot de passe'}
+          </h2>
+          <p className="mt-1.5 text-xs leading-[1.7] text-[#77818f]">
+            {loginMode === 'login'
+              ? 'Identifiez-vous avec votre compte Neon Auth pour ouvrir la console.'
+              : loginMode === 'forgot'
+                ? 'Saisissez votre adresse : un code de réinitialisation vous sera envoyé par e-mail.'
+                : 'Saisissez le code reçu par e-mail puis choisissez un nouveau mot de passe.'}
+          </p>
+          <form onSubmit={submitLogin} className="mt-7">
             <label className="block text-[10px] font-semibold uppercase tracking-[0.9px] text-[#5c6b7d]">
               Adresse e-mail
-              <input name="email" type="email" required autoComplete="username" placeholder="admin@exemple.com" className={loginField} />
+              <input name="email" type="email" required autoComplete="username" placeholder="admin@exemple.com"
+                value={loginEmail} onChange={e => setLoginEmail(e.target.value)} className={loginField} />
             </label>
-            <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.9px] text-[#5c6b7d]">
-              Mot de passe
-              <div className="relative mt-2 flex items-center">
-                <input name="password" type={showPassword ? 'text' : 'password'} required autoComplete="current-password" className={`${loginField} pr-12`} />
-                <button
-                  type="button"
-                  className="absolute right-1.5 top-1/2 grid -translate-y-1/2 cursor-pointer place-items-center rounded-[5px] p-2 text-[#687789] transition-colors hover:bg-[#edf2f7] hover:text-[#0a2f5c] focus-ring"
-                  onClick={() => setShowPassword(v => !v)}
-                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </label>
+            {loginMode === 'reset' && (
+              <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.9px] text-[#5c6b7d]">
+                Code reçu par e-mail
+                <input name="otp" required pattern="[0-9]{6}" inputMode="numeric" maxLength={6} autoComplete="one-time-code" className={loginField} />
+              </label>
+            )}
+            {loginMode !== 'forgot' && (
+              <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.9px] text-[#5c6b7d]">
+                {loginMode === 'reset' ? 'Nouveau mot de passe' : 'Mot de passe'}
+                <div className="relative mt-2 flex items-center">
+                  <input name="password" type={showPassword ? 'text' : 'password'} required
+                    minLength={loginMode === 'reset' ? 8 : undefined} maxLength={128}
+                    autoComplete={loginMode === 'reset' ? 'new-password' : 'current-password'} className={`${loginField} pr-12`} />
+                  <button
+                    type="button"
+                    className="absolute right-1.5 top-1/2 grid -translate-y-1/2 cursor-pointer place-items-center rounded-[5px] p-2 text-[#687789] transition-colors hover:bg-[#edf2f7] hover:text-[#0a2f5c] focus-ring"
+                    onClick={() => setShowPassword(v => !v)}
+                    aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </label>
+            )}
             <button type="submit" disabled={busy}
               className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0a2f5c] py-3 text-xs font-bold text-white shadow-[0_12px_30px_-12px_#0a2f5caa] transition-colors hover:bg-[#12457f] focus-ring disabled:cursor-not-allowed disabled:opacity-50">
-              {busy ? 'Connexion…' : 'Se connecter'} {!busy && <ArrowRight size={15} />}
+              {busy ? 'Patientez…' : loginMode === 'login' ? 'Se connecter' : loginMode === 'forgot' ? 'Recevoir un code' : 'Réinitialiser le mot de passe'} {!busy && <ArrowRight size={15} />}
             </button>
             {message && (
-              <p role="alert" aria-live="polite" className="mt-4 rounded-lg border border-[#f1c4bf] bg-[#fff7f6] px-3 py-2.5 text-center text-xs font-semibold text-[#b42318]">{message}</p>
+              <p role={messageType === 'error' ? 'alert' : 'status'} aria-live="polite"
+                className={`mt-4 rounded-lg px-3 py-2.5 text-center text-xs font-semibold ${messageType === 'error' ? 'border border-[#f1c4bf] bg-[#fff7f6] text-[#b42318]' : 'border border-[#c9e8d1] bg-[#f4fcf7] text-[#16803c]'}`}>{message}</p>
             )}
           </form>
+          <div className="mt-6 flex flex-col items-center gap-2">
+            {loginMode === 'login' && (
+              <button type="button"
+                className="cursor-pointer text-[11px] font-bold text-[#0a2f5c] underline-offset-2 hover:underline focus-ring"
+                onClick={() => { setLoginMode('forgot'); setMessage(''); }}>
+                Mot de passe oublié ?
+              </button>
+            )}
+            {loginMode === 'reset' && (
+              <button type="button"
+                className="cursor-pointer text-[11px] font-bold text-[#0a2f5c] underline-offset-2 hover:underline focus-ring"
+                onClick={() => { setLoginMode('forgot'); setMessage(''); }}>
+                Demander un autre code
+              </button>
+            )}
+            {loginMode !== 'login' && (
+              <button type="button"
+                className="cursor-pointer text-[11px] font-bold text-[#0a2f5c] underline-offset-2 hover:underline focus-ring"
+                onClick={() => { setLoginMode('login'); setMessage(''); }}>
+                Revenir à la connexion
+              </button>
+            )}
+          </div>
           <p className="mt-7 border-t border-[#eef2f6] pt-5 text-center text-[10px] leading-[1.7] text-[#8b98a7]">BVRM Investissement — console d’administration.<br />Toute tentative d’accès est enregistrée.</p>
         </section>
       </div>
@@ -559,10 +725,10 @@ export default function Admin() {
               aria-expanded={openMenu === 'user'}
               onClick={() => setOpenMenu(m => m === 'user' ? 'none' : 'user')}
             >
-              <span className="flex size-8 items-center justify-center rounded-full bg-[#0a2f5c] text-[10px] font-bold text-[#e0c46c]">{email.charAt(0).toUpperCase()}</span>
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#0a2f5c] text-[10px] font-bold text-[#e0c46c]">{(me?.full_name || email).charAt(0).toUpperCase()}</span>
               <span className="hidden min-w-0 text-left leading-tight sm:block">
-                <strong className="block max-w-[130px] truncate text-[11px] font-bold text-[#26374d]">{email}</strong>
-                <small className="block text-[9px] text-[#8794a5]">Administrateur</small>
+                <strong className="block max-w-[130px] truncate text-[11px] font-bold text-[#26374d]">{me?.full_name || email}</strong>
+                <small className="block max-w-[130px] truncate text-[9px] text-[#8794a5]">{email}</small>
               </span>
             </button>
             {openMenu === 'user' && (
@@ -570,10 +736,14 @@ export default function Admin() {
                 <button className="fixed inset-0 z-[75] cursor-default" aria-label="Fermer le menu du compte" onClick={() => setOpenMenu('none')} />
                 <div className="absolute right-0 top-[calc(100%+12px)] z-[80] w-[290px] max-w-[calc(100vw-24px)] animate-slide-down overflow-hidden rounded-xl border border-[#e6ebf1] bg-white shadow-[0_25px_70px_#0a2f5c2e]">
                   <div className="border-b border-[#eef2f6] px-4 py-4">
-                    <strong className="block truncate text-[12px] font-bold text-[#0a2f5c]">{email}</strong>
+                    <strong className="block truncate text-[12px] font-bold text-[#0a2f5c]">{me?.full_name || email}</strong>
+                    <span className="mt-0.5 block truncate text-[10px] text-[#8794a5]">{email}</span>
                     <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#fdf6e3] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.7px] text-[#8a6d1a]"><ShieldCheck size={11} /> Administrateur</span>
                   </div>
                   <div className="p-1.5">
+                    <button className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-[#26374d] transition-colors hover:bg-[#f1f5f9] focus-ring" onClick={() => { setOpenMenu('none'); goTo('profile'); }}>
+                      <UserRound size={15} /> Mon profil
+                    </button>
                     <button className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-[#b42323] transition-colors hover:bg-[#fdecec] focus-ring disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => { setOpenMenu('none'); setConfirmLogout(true); }}>
                       <LogOut size={15} /> Se déconnecter
                     </button>
@@ -597,7 +767,8 @@ export default function Admin() {
           </div>
         </div>
         <div className="border-b border-white/10 px-5 py-4">
-          <p className="break-all text-xs font-semibold">{email}</p>
+          <p className="truncate text-xs font-semibold">{me?.full_name || email}</p>
+          <p className="mt-0.5 break-all text-[10px] text-[#8fa6bf]">{email}</p>
           <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#c9a227]/15 px-2.5 py-1 text-[10px] font-bold text-[#dbb942] ring-1 ring-[#c9a227]/40">Administrateur</span>
         </div>
         <nav className="flex flex-1 flex-col gap-1 px-3 py-4" aria-label="Sections du back-office">
@@ -1506,6 +1677,124 @@ export default function Admin() {
               </>;
             })()
           )}
+
+          {section === 'profile' && (
+            <div className="flex flex-col gap-4">
+              <section className={panelClass}>
+                <div className="border-b border-[#eef2f7] px-6 py-5">
+                  <h2 className="text-[17px] font-bold text-[#0a2f5c]">Mon profil</h2>
+                  <p className="mt-1 text-xs leading-[1.7] text-[#77818f]">
+                    L’e-mail et le mot de passe sont gérés par Neon Auth ; le nom complet et le téléphone complètent votre profil back-office.
+                  </p>
+                </div>
+                <form key={me?.email ?? 'me'} onSubmit={submitProfile} className="grid max-w-[620px] gap-4 px-6 py-5">
+                  <label className="block">
+                    <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Nom complet</span>
+                    <input name="full_name" required minLength={2} maxLength={80} defaultValue={me?.full_name ?? ''} className={`${controlClass} mt-1.5`} />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Téléphone</span>
+                    <input name="phone" type="tel" placeholder="+2250700000000" defaultValue={me?.phone ?? ''} className={`${controlClass} mt-1.5`} />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">E-mail (Neon Auth)</span>
+                    <input value={me?.email ?? email} readOnly disabled className={`${controlClass} mt-1.5 opacity-60`} />
+                  </label>
+                  <button type="submit" disabled={busy}
+                    className={`${actionBase} w-fit cursor-pointer bg-[#0a2f5c] text-white transition-colors hover:bg-[#12457f]`}>
+                    Enregistrer
+                  </button>
+                </form>
+              </section>
+              <section className={panelClass}>
+                <div className="border-b border-[#eef2f7] px-6 py-5">
+                  <h2 className="text-[17px] font-bold text-[#0a2f5c]">Modifier mon mot de passe</h2>
+                  <p className="mt-1 text-xs leading-[1.7] text-[#77818f]">
+                    Le changement ferme vos autres sessions. En cas d’oubli, utilisez « Mot de passe oublié ? » depuis l’écran de connexion.
+                  </p>
+                </div>
+                <form onSubmit={submitPassword} className="grid max-w-[620px] gap-4 px-6 py-5">
+                  <label className="block">
+                    <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Mot de passe actuel</span>
+                    <input name="currentPassword" type="password" required autoComplete="current-password" className={`${controlClass} mt-1.5`} />
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Nouveau mot de passe</span>
+                      <input name="newPassword" type="password" required minLength={8} maxLength={128} autoComplete="new-password" className={`${controlClass} mt-1.5`} />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Confirmation</span>
+                      <input name="confirm" type="password" required minLength={8} maxLength={128} autoComplete="new-password" className={`${controlClass} mt-1.5`} />
+                    </label>
+                  </div>
+                  <p className="text-[11px] leading-[1.7] text-[#77818f]">Au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial.</p>
+                  <button type="submit" disabled={busy}
+                    className={`${actionBase} w-fit cursor-pointer bg-[#0a2f5c] text-white transition-colors hover:bg-[#12457f]`}>
+                    <KeyRound size={14} /> Modifier le mot de passe
+                  </button>
+                </form>
+              </section>
+            </div>
+          )}
+
+          {section === 'admins' && (
+            <>
+              <section className={`${panelClass} mb-4 flex flex-wrap items-center justify-between gap-3 px-6 py-5`}>
+                <div>
+                  <h2 className="text-[17px] font-bold text-[#0a2f5c]">Administrateurs</h2>
+                  <p className="mt-1 max-w-[640px] text-xs leading-[1.7] text-[#77818f]">
+                    Comptes gérés par Neon Auth : chaque administrateur porte le rôle « admin » et dispose des mêmes privilèges que vous.
+                  </p>
+                </div>
+                <button type="button" disabled={busy} onClick={() => { setAddAdminError(''); setAddAdminOpen(true); }}
+                  className={`${actionBase} cursor-pointer bg-[#0a2f5c] text-white transition-colors hover:bg-[#12457f]`}>
+                  <UserPlus size={14} /> Ajouter un administrateur
+                </button>
+              </section>
+              <section className={panelClass}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
+                        <th scope="col" className="px-4 py-3.5 font-bold">Administrateur</th>
+                        <th scope="col" className="px-4 py-3.5 font-bold">Téléphone</th>
+                        <th scope="col" className="px-4 py-3.5 font-bold">Ajouté le</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {admins.map(a => (
+                        <tr key={a.email} className="border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50">
+                          <td className="px-4 py-4">
+                            <span className="flex items-center gap-2.5">
+                              <span className={avatarClass}>{nameInitials(a.full_name)}</span>
+                              <span>
+                                <span className="flex items-center gap-2">
+                                  <span className="block text-xs font-bold text-[#0a2f5c]">{a.full_name}</span>
+                                  {a.email === me?.email && (
+                                    <span className="rounded-full bg-[#fdf6e3] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.7px] text-[#8a6d1a]">Vous</span>
+                                  )}
+                                </span>
+                                <span className="block text-[11px] text-slate-400">{a.email}</span>
+                              </span>
+                            </span>
+                          </td>
+                          <td className="px-4 py-4 text-xs font-semibold text-slate-600 tabular-nums">{a.phone ?? '—'}</td>
+                          <td className="px-4 py-4 text-xs text-slate-600">{date(a.created_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!admins.length && (
+                    <div className="flex flex-col items-center gap-2 py-14 text-center">
+                      <UserPlus size={28} className="text-slate-300" />
+                      <p className="text-sm text-slate-500">Aucun administrateur enregistré pour le moment.</p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            </>
+          )}
         </main>
         <footer className="py-6 text-center text-xs text-slate-400">BVRM Investissement — console d’administration</footer>
       </div>
@@ -1534,6 +1823,54 @@ export default function Admin() {
                 <LogOut size={14} /> {busy ? 'Déconnexion…' : 'Se déconnecter'}
               </button>
             </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={addAdminOpen} onOpenChange={o => { if (!o) setAddAdminOpen(false); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[90] animate-fade-in bg-[#052142b3] backdrop-blur-[6px]" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[95] max-h-[92vh] w-[520px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 animate-modal-in overflow-y-auto rounded-2xl bg-white p-7 shadow-[0_30px_120px_#041a3766] max-[760px]:p-5">
+            <Dialog.Close className="absolute right-4 top-4 cursor-pointer rounded-md p-1.5 text-[#8e9bad] transition-colors hover:bg-[#f1f4f8] hover:text-[#0a2f5c] focus-ring" aria-label="Fermer"><X size={18} /></Dialog.Close>
+            <span className="mb-2.5 block text-[9px] font-[750] uppercase tracking-[1.8px] text-[#a4862a]">Neon Auth</span>
+            <Dialog.Title className="mb-3 pr-8 text-[21px] font-bold leading-[1.25] tracking-[-0.02em] text-[#0a2f5c]">Ajouter un administrateur</Dialog.Title>
+            <Dialog.Description className="text-xs leading-[1.75] text-[#77818f]">
+              Le compte est créé dans Neon Auth avec le rôle « admin » : les mêmes privilèges que le vôtre, y compris l’ajout d’autres administrateurs.
+            </Dialog.Description>
+            <form onSubmit={submitCreateAdmin} className="mt-5 grid gap-4">
+              <label className="block">
+                <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Nom complet</span>
+                <input name="full_name" required minLength={2} maxLength={80} className={`${controlClass} mt-1.5`} />
+              </label>
+              <label className="block">
+                <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Adresse e-mail</span>
+                <input name="email" type="email" required maxLength={254} placeholder="admin@exemple.com" className={`${controlClass} mt-1.5`} />
+              </label>
+              <label className="block">
+                <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Téléphone</span>
+                <input name="phone" type="tel" required placeholder="+2250700000000" className={`${controlClass} mt-1.5`} />
+              </label>
+              <label className="block">
+                <span className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#5c6b7d]">Mot de passe initial</span>
+                <input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" className={`${controlClass} mt-1.5`} />
+              </label>
+              <p className="text-[11px] leading-[1.7] text-[#77818f]">
+                Au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial. Communiquez ces identifiants à l’intéressé de façon sécurisée.
+              </p>
+              {addAdminError && (
+                <p role="alert" className="rounded-lg border border-[#f1c4bf] bg-[#fff7f6] px-3 py-2.5 text-xs font-semibold text-[#b42318]">{addAdminError}</p>
+              )}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+                <button type="button" disabled={busy} onClick={() => setAddAdminOpen(false)}
+                  className="cursor-pointer rounded-lg border border-[#dde5ed] bg-white px-4 py-2.5 text-xs font-bold text-[#33455c] transition-colors hover:bg-[#f6f9fc] focus-ring disabled:cursor-not-allowed disabled:opacity-40">
+                  Annuler
+                </button>
+                <button type="submit" disabled={busy}
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0a2f5c] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#12457f] focus-ring disabled:cursor-not-allowed disabled:opacity-40">
+                  <UserPlus size={14} /> {busy ? 'Création…' : 'Créer l’administrateur'}
+                </button>
+              </div>
+            </form>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
