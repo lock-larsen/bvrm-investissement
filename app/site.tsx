@@ -4,6 +4,7 @@ import SignupForm from "./signup-form";
 import LoginForm from "./login-form";
 import Dashboard from "./espace/dashboard";
 import { motion, useReducedMotion } from "framer-motion";
+import { authSession } from "./account-client";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowUpRight,
@@ -289,7 +290,8 @@ export default function Site({
     [limit, setLimit] = useState(0),
     [orderBusy, setOrderBusy] = useState(false),
     [notice, setNotice] = useState(""),
-    [faq, setFaq] = useState(-1);
+    [faq, setFaq] = useState(-1),
+    [sessionName, setSessionName] = useState("");
   useEffect(() => {
     const clock = () =>
       setTime(
@@ -308,6 +310,17 @@ export default function Site({
     const a = setTimeout(() => setNotice(""), 6000);
     return () => clearTimeout(a);
   }, [notice]);
+  useEffect(() => {
+    let active = true;
+    authSession()
+      .then(({ user }) => {
+        if (active && user?.name) setSessionName(String(user.name));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   useEffect(() => {
     if (reduceMotion || !("IntersectionObserver" in window)) return;
     // Observe every block marked data-reveal on every route, without hiding navigation.
@@ -797,16 +810,26 @@ export default function Site({
                 "Accueil",
                 "Cotations",
                 "Obligations",
-                "Mon espace",
                 "Assistance",
+                "Mon espace",
               ].map((p) => (
                 <button
                   key={p}
+                  title={p}
+                  aria-label={p}
                   className={`relative h-full cursor-pointer text-xs font-semibold focus-ring max-[1000px]:text-[10px] max-[760px]:p-[14px] max-[760px]:text-left max-[760px]:text-[13px] ${page === p ? "text-[#0a2f5c] after:absolute after:inset-x-0 after:bottom-4 after:h-[3px] after:bg-[#c9a227] after:content-[''] max-[760px]:after:hidden" : ""}`}
                   onClick={() => nav(p)}
                   suppressHydrationWarning
                 >
-                  {p}
+                  {p === "Mon espace" && sessionName
+                    ? sessionName
+                        .split(/[\s'’\-()]+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((word) => word[0])
+                        .join("")
+                        .toUpperCase()
+                    : p}
                 </button>
               ))}
             </nav>
