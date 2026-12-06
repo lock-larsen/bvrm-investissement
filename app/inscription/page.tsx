@@ -1,11 +1,5 @@
-import { redirect } from 'next/navigation';
 import Site from '../site';
-import { sessionAccount } from '../../lib/db';
 
-export const dynamic = 'force-dynamic';
-
-export default async function RegistrationPage() {
-  const account = await sessionAccount();
-  if (account) redirect('/espace');
+export default function RegistrationPage() {
   return <Site initialPage="Ouverture de compte" />;
 }
