@@ -398,8 +398,24 @@ export default function Site({
     }
     setPage(p);
     setMenu(false);
+    const url = p === "Accueil" ? "/" : "/?vue=" + encodeURIComponent(p);
+    if (window.location.pathname + window.location.search !== url)
+      window.history.pushState({ vue: p }, "", url);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  useEffect(() => {
+    const onPop = () => {
+      const vue = new URLSearchParams(window.location.search).get("vue");
+      const p = ["Cotations", "Obligations", "À propos", "Assistance"].includes(
+        vue ?? "",
+      )
+        ? (vue as string)
+        : "Accueil";
+      setPage(p);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const filtered = stocks.filter(
     (s) =>
       (s.code + " " + s.name).toLowerCase().includes(query.toLowerCase()) &&
