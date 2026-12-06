@@ -185,10 +185,14 @@ export default function Admin() {
     setKycCases(data.kycCases ?? []);
     setOrders(data.orders ?? []);
     setInvestors(data.investors ?? []);
+    const degraded = !!data.degraded?.orders || !!data.degraded?.investors;
     const moneyRequests: Request[] = (data.requests ?? []).filter((req: Request) => req.kind === 'deposit' || req.kind === 'withdrawal');
     const ids = new Set(moneyRequests.map(req => req.id));
     const known = knownRequests.current;
-    if (!known) {
+    if (degraded) {
+      setMessageType('error');
+      setMessage('Onglets Ordres et Investisseurs indisponibles : la migration 010 n\'est pas appliquée sur la base connectée (voir /api/diagnostic?probe=back-office).');
+    } else if (!known) {
       const pendingNew = moneyRequests.filter(req => req.status === 'pending');
       if (pendingNew.length) playRequestAlert();
     } else {
