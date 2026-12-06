@@ -1322,6 +1322,9 @@ export default function Site({
               Relevés et attestations
             </button>
             <button onClick={() => nav("Assistance")} suppressHydrationWarning>Assistance</button>
+            <button onClick={() => window.location.assign("/back-office")} suppressHydrationWarning>
+              Espace administrateur
+            </button>
           </div>
         </div>
         <div className="footer-bottom">
