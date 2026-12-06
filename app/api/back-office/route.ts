@@ -101,7 +101,9 @@ export async function POST(request: Request) {
         [db`select user_id from bvrm.operation_request where id=${body.id}`]);
       if (!demand) return reply({ error: 'Demande introuvable.' }, 404);
       const [[decided]] = await staffRun(db => [db`update bvrm.kyc_case set status=${body.decision}
-        where user_id=${demand.user_id} and status='submitted' returning user_id`]);
+        where user_id=${demand.user_id} and status='submitted' returning user_id`,
+        db`update bvrm.document set status=${body.decision === 'approved' ? 'accepted' : 'rejected'}
+          where user_id=${demand.user_id} and status in ('pending', 'quarantined')`]);
       if (!decided) return reply({ error: 'Dossier déjà décidé ou non soumis.' }, 409);
       return reply({ ok: true });
     }
@@ -109,7 +111,9 @@ export async function POST(request: Request) {
     if (body.action === 'kyc-decision') {
       if (!uuid(body.userId) || !['approved', 'rejected'].includes(body.decision)) return reply({}, 400);
       const [[decided]] = await staffRun(db => [db`update bvrm.kyc_case set status=${body.decision}
-        where user_id=${body.userId} and status='submitted' returning user_id`]);
+        where user_id=${body.userId} and status='submitted' returning user_id`,
+        db`update bvrm.document set status=${body.decision === 'approved' ? 'accepted' : 'rejected'}
+          where user_id=${body.userId} and status in ('pending', 'quarantined')`]);
       if (!decided) return reply({ error: 'Dossier déjà décidé ou non soumis.' }, 409);
       return reply({ ok: true });
     }
