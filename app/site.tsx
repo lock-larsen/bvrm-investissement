@@ -27,6 +27,7 @@ import {
   Plus,
   ArrowDownLeft,
 } from "lucide-react";
+import { authSession } from "./account-client";
 import {
   stocks,
   bonds,
@@ -289,7 +290,17 @@ export default function Site({
     [limit, setLimit] = useState(0),
     [orderBusy, setOrderBusy] = useState(false),
     [notice, setNotice] = useState(""),
+    [signedIn, setSignedIn] = useState<boolean | null>(null),
     [faq, setFaq] = useState(-1);
+  useEffect(() => {
+    let cancelled = false;
+    authSession().then((session) => {
+      if (!cancelled) setSignedIn(session.ok && !!session.user && session.emailVerified);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   useEffect(() => {
     const clock = () =>
       setTime(
@@ -1739,17 +1750,33 @@ export default function Site({
               {selected.code} · <CountNumber text={fmt(selected.price)} /> FCFA
               par titre
             </Dialog.Description>
-            <div className="my-[25px] flex gap-2.5">
+            {signedIn === false && (
+              <p className="mt-[18px] rounded-md border border-[#ecdfa8] bg-[#fdf6e3] px-[15px] py-[13px] text-[11px] leading-[1.7] text-[#6d5a1c]" role="alert">
+                Vous devez vous connecter à votre espace pour effectuer cette action{" "}
+                <a className="font-bold text-[#0a2f5c] underline focus-ring" href="/connexion" suppressHydrationWarning>
+                  Se connecter
+                </a>
+              </p>
+            )}
+            <div
+              className={`${signedIn === false ? "pointer-events-none select-none opacity-40" : ""} my-[25px] flex gap-2.5`}
+              aria-disabled={signedIn === false}
+            >
               {["Acheter", "Vendre"].map((x) => (
                 <button
                   className={`w-1/2 cursor-pointer rounded-md border border-[#e5eaf0] p-2.5 focus-ring ${action === x ? selectedClass : ""}`}
                   onClick={() => setAction(x)}
                   key={x}
+                  tabIndex={signedIn === false ? -1 : 0}
                 >
                   {x}
                 </button>
               ))}
             </div>
+            <div
+              className={`${signedIn === false ? "pointer-events-none select-none opacity-40" : ""}`}
+              aria-disabled={signedIn === false}
+            >
             <label className={labelClass}>
               Quantité
               <input
@@ -1758,6 +1785,7 @@ export default function Site({
                 value={qty}
                 className={fieldClass}
                 suppressHydrationWarning
+                tabIndex={signedIn === false ? -1 : 0}
                 onChange={(e) => setQty(Math.max(1, Number(e.target.value)))}
               />
             </label>
@@ -1807,9 +1835,11 @@ export default function Site({
             <p className={mutedClass}>
               Frais totaux : 1,30 %. Aucun ordre réel n’est transmis.
             </p>
+            </div>
             <Button
               className="mt-[14px] w-full"
               disabled={
+                signedIn === false ||
                 orderBusy ||
                 !qty ||
                 (orderType === "À cours limité" && limit <= 0)

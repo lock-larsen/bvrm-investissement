@@ -28,12 +28,13 @@ import {
   MessageCircle,
   ShieldCheck,
   Smartphone,
+  Plus,
   TrendingUp,
   UserRound,
   Wallet,
   X,
 } from 'lucide-react';
-import { stocks, bonds, fmt } from '../data';
+import { stocks, bonds, fmt, variation } from '../data';
 import { Button } from '../../components/ui/button';
 import { CountNumber } from '../../components/count-number';
 import { RefreshButton } from '../../components/refresh-button';
@@ -155,6 +156,21 @@ function Timeline({ steps }: { steps: { label: string; date?: string | null; sta
         </li>
       ))}
     </ol>
+  );
+}
+
+function Spark({ up, className = 'h-[25px] w-[75px]' }: { up: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 100 35" className={className} aria-hidden="true">
+      <path
+        d={up
+          ? "M0 29L8 26L15 28L23 20L32 24L40 16L48 19L56 9L63 14L70 8L78 10L85 3L91 7L100 1"
+          : "M0 3L10 7L18 4L26 13L34 10L43 20L53 15L61 24L70 21L78 29L87 25L100 33"}
+        fill="none"
+        stroke={up ? '#16A34A' : '#DC2626'}
+        strokeWidth="2"
+      />
+    </svg>
   );
 }
 
@@ -356,6 +372,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [lastDeposit, setLastDeposit] = useState<{ serial: string; amount: number; channel: string; providerName: string } | null>(null);
   const [opModal, setOpModal] = useState<Row | null>(null);
   const [orderModal, setOrderModal] = useState<Row | null>(null);
+  const [marketModal, setMarketModal] = useState(false);
   const [docModal, setDocModal] = useState<Row | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const quote = titles.find(t => t.code === code)?.price ?? 0;
@@ -868,47 +885,106 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               </div>
             ) : <EmptyState icon={TrendingUp}>Aucun titre détenu. Vos lignes apparaîtront ici après exécution de vos ordres.</EmptyState>}
           </section>
+          {/* Ancien formulaire « Passer un ordre », conservé pour un usage ultérieur.
+          <section className={panel}>
+              <div className="px-6 pb-2 pt-6">
+                <span className={eyebrow}>Négociation</span>
+                <h3 className="text-[16px] font-bold text-[#0a2f5c]">Passer un ordre</h3>
+              </div>
+              <div className="p-6 pt-3">
+                {!account.activated ? (
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#ecdfa8] bg-[#fdf6e3] px-5 py-4">
+                    <p className="max-w-[640px] text-[11px] leading-[1.7] text-[#6d5a1c]">Votre compte doit être activé (dépôt d’activation de 100 000 FCFA minimum, à envoyer à votre agent) avant de passer un ordre.</p>
+                    <Button onClick={() => setSection('operations')}>Activer mon compte</Button>
+                  </div>
+                ) : (
+                  <form className="grid gap-5 lg:grid-cols-[1fr_300px]" onChange={() => setRequestId('')} onSubmit={form(() => {
+                    const id = requestId || crypto.randomUUID();
+                    setRequestId(id);
+                    run(async () => { await send({ action: 'order', requestId: id, code, side, orderType, quantity: qty, limit }); setRequestId(''); }, 'Ordre enregistré.');
+                  })}>
+                    <div className="flex flex-col gap-4">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${side === 'buy' ? 'border-[#157347] bg-[#e7f6ee] text-[#157347]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => setSide('buy')}><ArrowDownLeft size={13} className="mr-1.5 inline" /> Acheter</button>
+                        <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${side === 'sell' ? 'border-[#b42323] bg-[#fdecec] text-[#b42323]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => setSide('sell')}><ArrowUpRight size={13} className="mr-1.5 inline" /> Vendre</button>
+                      </div>
+                      <label className={label}>Titre<select className={field} value={code} onChange={e => setCode(e.target.value)}>{titles.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select></label>
+                      <label className={label}>Type d’ordre<select className={field} value={orderType} onChange={e => setOrderType(e.target.value)}><option value="market">Au marché</option><option value="limit">À cours limité</option></select></label>
+                      {orderType === 'limit' && <label className={label}>Cours limite en FCFA<input className={field} type="number" min="0.01" max="100000000" step="0.01" required value={limit || ''} onChange={e => setLimit(Number(e.target.value))} /></label>}
+                      <label className={label}>Quantité<input className={field} type="number" required min={1} max={100000} value={qty || ''} onChange={e => setQty(Number(e.target.value))} /></label>
+                    </div>
+                    <div className="flex h-fit flex-col gap-3 rounded-xl border border-[#e6ebf1] bg-[#f8fafc] p-5">
+                      <small className="text-[9px] font-bold uppercase tracking-[1.2px] text-[#8794a5]">Récapitulatif</small>
+                      <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Sens</span><strong className="text-[#26374d]">{side === 'buy' ? 'Achat' : 'Vente'}</strong></div>
+                      <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Cours</span><strong className={`${num} text-[#26374d]`}>{fmt(orderType === 'market' ? quote : limit || quote)} FCFA</strong></div>
+                      <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Montant brut</span><strong className={`${num} text-[#26374d]`}>{fmt(gross)} FCFA</strong></div>
+                      <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Frais estimés (1,30 %)</span><strong className={`${num} text-[#26374d]`}>{fmt(gross * 0.013)} FCFA</strong></div>
+                      <div className="mt-1 flex justify-between border-t border-[#e6ebf1] pt-3 text-[12px] font-bold text-[#0a2f5c]"><span>Total estimé</span><span className={num}>{fmt(gross * 1.013)} FCFA</span></div>
+                      <Button type="submit" disabled={busy}>Valider l’ordre</Button>
+                      <small className="text-[9px] leading-[1.6] text-[#98a4b3]">Ordre transmis à la salle de marché après contrôle. Annulation possible tant qu’il est en attente.</small>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </section>
+          Fin du formulaire conservé */}
           <section className={panel}>
             <div className="px-6 pb-2 pt-6">
               <span className={eyebrow}>Négociation</span>
-              <h3 className="text-[16px] font-bold text-[#0a2f5c]">Passer un ordre</h3>
+              <h3 className="text-[16px] font-bold text-[#0a2f5c]">Le marché en direct</h3>
+              <p className={`mt-1.5 ${sub}`}>Sélectionnez une valeur depuis ses 7 derniers jours pour l’acheter ou la vendre, en visualisant concrètement ce que vous négociez.</p>
             </div>
-            <div className="p-6 pt-3">
-              {!account.activated ? (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#ecdfa8] bg-[#fdf6e3] px-5 py-4">
-                  <p className="max-w-[640px] text-[11px] leading-[1.7] text-[#6d5a1c]">Votre compte doit être activé (dépôt d’activation de 100 000 FCFA minimum, à envoyer à votre agent) avant de passer un ordre.</p>
-                  <Button onClick={() => setSection('operations')}>Activer mon compte</Button>
-                </div>
-              ) : (
-                <form className="grid gap-5 lg:grid-cols-[1fr_300px]" onChange={() => setRequestId('')} onSubmit={form(() => {
-                  const id = requestId || crypto.randomUUID();
-                  setRequestId(id);
-                  run(async () => { await send({ action: 'order', requestId: id, code, side, orderType, quantity: qty, limit }); setRequestId(''); }, 'Ordre enregistré.');
-                })}>
-                  <div className="flex flex-col gap-4">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${side === 'buy' ? 'border-[#157347] bg-[#e7f6ee] text-[#157347]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => setSide('buy')}><ArrowDownLeft size={13} className="mr-1.5 inline" /> Acheter</button>
-                      <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${side === 'sell' ? 'border-[#b42323] bg-[#fdecec] text-[#b42323]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => setSide('sell')}><ArrowUpRight size={13} className="mr-1.5 inline" /> Vendre</button>
-                    </div>
-                    <label className={label}>Titre<select className={field} value={code} onChange={e => setCode(e.target.value)}>{titles.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select></label>
-                    <label className={label}>Type d’ordre<select className={field} value={orderType} onChange={e => setOrderType(e.target.value)}><option value="market">Au marché</option><option value="limit">À cours limité</option></select></label>
-                    {orderType === 'limit' && <label className={label}>Cours limite en FCFA<input className={field} type="number" min="0.01" max="100000000" step="0.01" required value={limit || ''} onChange={e => setLimit(Number(e.target.value))} /></label>}
-                    <label className={label}>Quantité<input className={field} type="number" required min={1} max={100000} value={qty || ''} onChange={e => setQty(Number(e.target.value))} /></label>
-                  </div>
-                  <div className="flex h-fit flex-col gap-3 rounded-xl border border-[#e6ebf1] bg-[#f8fafc] p-5">
-                    <small className="text-[9px] font-bold uppercase tracking-[1.2px] text-[#8794a5]">Récapitulatif</small>
-                    <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Sens</span><strong className="text-[#26374d]">{side === 'buy' ? 'Achat' : 'Vente'}</strong></div>
-                    <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Cours</span><strong className={`${num} text-[#26374d]`}>{fmt(orderType === 'market' ? quote : limit || quote)} FCFA</strong></div>
-                    <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Montant brut</span><strong className={`${num} text-[#26374d]`}>{fmt(gross)} FCFA</strong></div>
-                    <div className="flex justify-between text-[11px] text-[#5c6b7d]"><span>Frais estimés (1,30 %)</span><strong className={`${num} text-[#26374d]`}>{fmt(gross * 0.013)} FCFA</strong></div>
-                    <div className="mt-1 flex justify-between border-t border-[#e6ebf1] pt-3 text-[12px] font-bold text-[#0a2f5c]"><span>Total estimé</span><span className={num}>{fmt(gross * 1.013)} FCFA</span></div>
-                    <Button type="submit" disabled={busy}>Valider l’ordre</Button>
-                    <small className="text-[9px] leading-[1.6] text-[#98a4b3]">Ordre transmis à la salle de marché après contrôle. Annulation possible tant qu’il est en attente.</small>
-                  </div>
-                </form>
-              )}
-            </div>
+            {!account.activated ? (
+              <div className="mx-6 mb-6 mt-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#ecdfa8] bg-[#fdf6e3] px-5 py-4">
+                <p className="max-w-[640px] text-[11px] leading-[1.7] text-[#6d5a1c]">Votre compte doit être activé (dépôt d'activation de 100 000 FCFA minimum, à envoyer à votre agent) avant de passer un ordre.</p>
+                <Button onClick={() => setSection('operations')}>Activer mon compte</Button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead><tr>{['Valeur', 'Secteur', 'Dernier cours', 'Variation', '7 derniers jours', ''].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {stocks.map(s => (
+                      <tr key={s.code} className="transition-colors hover:bg-[#f6f9fc]">
+                        <td className={`${td} font-bold text-[#0a2f5c]`}>
+                          {s.code}
+                          <small className="mt-0.5 block text-[9px] font-normal text-[#98a3b2]">{s.name} · {s.country}</small>
+                        </td>
+                        <td className={td}>{s.sector}</td>
+                        <td className={`${td} ${num}`}>{fmt(s.price)} FCFA</td>
+                        <td className={td}><Pill tone={s.change > 0 ? 'green' : s.change < 0 ? 'red' : 'gray'}>{variation(s.change)}</Pill></td>
+                        <td className={td}><Spark up={s.change >= 0} /></td>
+                        <td className={`${td} text-right`}>
+                          <button className="flex size-[26px] cursor-pointer items-center justify-center rounded-[5px] border border-[#e4eaf0] text-[#8b9bad] transition-colors hover:bg-[#0a2f5c] hover:text-white focus-ring" aria-label={`Négocier ${s.name}`} onClick={() => { setCode(s.code); setSide('buy'); setOrderType('market'); setQty(1); setLimit(0); setMarketModal(true); }}><Plus size={15} /></button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
+          <Modal open={marketModal} onClose={() => setMarketModal(false)} eyebrowText="Négociation" title={titles.find(t => t.code === code)?.name ?? code}>
+            <p className="-mt-3 text-[11px] text-[#77818f]">{code} · {fmt(quote)} FCFA par titre</p>
+            <div className="my-5 grid grid-cols-2 gap-2">
+              <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${side === 'buy' ? 'border-[#157347] bg-[#e7f6ee] text-[#157347]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => setSide('buy')}><ArrowDownLeft size={13} className="mr-1.5 inline" /> Acheter</button>
+              <button type="button" className={`cursor-pointer rounded-lg border px-4 py-3 text-[11px] font-bold transition-all duration-150 focus-ring ${side === 'sell' ? 'border-[#b42323] bg-[#fdecec] text-[#b42323]' : 'border-[#dde5ed] bg-white text-[#5c6b7d] hover:bg-[#f6f9fc]'}`} onClick={() => setSide('sell')}><ArrowUpRight size={13} className="mr-1.5 inline" /> Vendre</button>
+            </div>
+            <label className={label}>Quantité<input className={field} type="number" min={1} max={100000} value={qty || ''} onChange={e => setQty(Number(e.target.value))} /></label>
+            <label className={`${label} mt-4`}>Type d’ordre<select className={field} value={orderType} onChange={e => setOrderType(e.target.value)}><option value="market">Au marché</option><option value="limit">À cours limité</option></select></label>
+            {orderType === 'limit' && <label className={`${label} mt-4`}>Cours limite en FCFA<input className={field} type="number" min="0.01" max="100000000" step="0.01" value={limit || ''} onChange={e => setLimit(Number(e.target.value))} /></label>}
+            <div className="mt-5 flex flex-col gap-2.5 rounded-xl border border-[#e6ebf1] bg-[#f8fafc] p-4 text-[11px] text-[#5c6b7d]">
+              <div className="flex justify-between"><span>Montant brut</span><strong className={`${num} text-[#26374d]`}>{fmt(gross)} FCFA</strong></div>
+              <div className="flex justify-between"><span>Frais estimés (1,30 %)</span><strong className={`${num} text-[#26374d]`}>{fmt(gross * 0.013)} FCFA</strong></div>
+              <div className="flex justify-between border-t border-[#e6ebf1] pt-2.5 text-[12px] font-bold text-[#0a2f5c]"><span>Total estimé</span><span className={num}>{fmt(gross * 1.013)} FCFA</span></div>
+            </div>
+            <Button className="mt-5 w-full" disabled={busy || !qty || (orderType === 'limit' && limit <= 0)} onClick={() => {
+              const id = requestId || crypto.randomUUID();
+              setRequestId(id);
+              run(async () => { await send({ action: 'order', requestId: id, code, side, orderType, quantity: qty, limit }); setRequestId(''); setMarketModal(false); }, 'Ordre enregistré.');
+            }}>Confirmer {side === 'buy' ? 'l’achat' : 'la vente'}</Button>
+            <small className="mt-3 block text-[9px] leading-[1.6] text-[#98a4b3]">Ordre transmis à la salle de marché après contrôle. Annulation possible tant qu’il est en attente.</small>
+          </Modal>
           <section className={panel}>
             <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
               <div>
