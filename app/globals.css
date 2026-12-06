@@ -2775,3 +2775,17 @@ label small {
 @media (prefers-reduced-motion: reduce) {
   .bo-rise, .bo-grow, .bo-fade-up, .bo-ring, .bo-flash { animation: none; }
 }
+
+/* Back-office : bande des cotations au-dessus de la topbar (mêmes hauteurs que l'espace investisseur) */
+.back-office-ticker {
+  margin-top: 0;
+  top: 0;
+}
+.back-office-header {
+  top: 43px;
+}
+@media (max-width: 760px) {
+  .back-office-header {
+    top: 36px;
+  }
+}
