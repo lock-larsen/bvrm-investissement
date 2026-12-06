@@ -161,7 +161,7 @@ export async function POST(request: Request) {
       if (!updated) return reply({ error: 'Profil introuvable.' }, 404);
       const provider = auth();
       if (provider) {
-        const { error } = await provider.updateUser({ body: { name: fullName } });
+        const { error } = await provider.updateUser({ name: fullName });
         if (error) console.error('[back-office] Synchronisation du nom Neon Auth impossible.', error);
       }
       return reply({ ok: true, me: { email: me.email, full_name: fullName, phone: phone || null } });
@@ -185,7 +185,7 @@ export async function POST(request: Request) {
       const provider = auth();
       if (!provider) return reply({ error: 'Neon Auth indisponible.' }, 503);
       const { error } = await provider.admin.createUser({
-        body: { email, password, name: fullName, role: 'admin', data: { emailVerified: true } },
+        email, password, name: fullName, role: 'admin', data: { emailVerified: true },
       });
       if (error) {
         console.error('[back-office] Création Neon Auth impossible.', error);
