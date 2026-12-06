@@ -24,6 +24,89 @@ async function databaseProbe() {
   }
 }
 
+async function marketProbe() {
+  const { connect } = await import('../../../lib/db');
+  try {
+    const client = await connect();
+    try {
+      const { rows } = await client.query(`
+        select
+          (select count(*)::int from bvrm.instrument where is_tradable) as tradable_instruments,
+          (select count(*)::int from bvrm.quote) as quotes,
+          (select count(*)::int from bvrm.bond_terms) as bond_terms
+      `);
+      const r = rows[0] ?? {};
+      return {
+        reachable: true,
+        tradable_instruments: r.tradable_instruments ?? null,
+        bond_terms: r.bond_terms ?? null,
+        quotes: r.quotes ?? null,
+        migration_011: (r.tradable_instruments ?? 0) > 0 && (r.quotes ?? 0) > 0,
+      };
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    return { reachable: false, error: String((error as Error).message ?? error).slice(0, 200) };
+  }
+}
+
+async function backOfficeProbe() {
+  const { staffDatabase } = await import('../../../lib/staff');
+  let pool;
+  try {
+    pool = staffDatabase();
+  } catch (error) {
+    return { configured: false, error: String((error as Error).message ?? error).slice(0, 200) };
+  }
+  const client = await pool.connect().catch(error => ({ release: () => {}, error }));
+  if ('error' in (client as object)) {
+    return { reachable: false, error: String((client as { error: Error }).error.message ?? '').slice(0, 200) };
+  }
+  try {
+    const { rows } = await client.query(`
+      select
+        has_table_privilege('bvrm_backoffice', 'bvrm.trade_order', 'SELECT') as trade_order_read,
+        has_table_privilege('bvrm_backoffice', 'bvrm.cash_account', 'SELECT') as cash_account_read,
+        has_table_privilege('bvrm_backoffice', 'bvrm.holding', 'SELECT') as holding_read,
+        has_table_privilege('bvrm_backoffice', 'bvrm.cash_ledger_entry', 'SELECT') as cash_ledger_read,
+        has_function_privilege('bvrm_backoffice', coalesce(to_regprocedure('bvrm.execute_order(uuid)'), 0::oid), 'EXECUTE') as execute_order,
+        has_function_privilege('bvrm_backoffice', coalesce(to_regprocedure('bvrm.cancel_order(uuid)'), 0::oid), 'EXECUTE') as cancel_order,
+        (select count(*)::int from bvrm.instrument where is_tradable) as tradable_instruments,
+        (select count(*)::int from bvrm.bond_terms) as bond_terms,
+        (select count(*)::int from bvrm.quote) as quotes,
+        (select count(*)::int from bvrm.users) as users
+    `);
+    const r = rows[0] ?? {};
+    return {
+      reachable: true,
+      migrations: {
+        '010-orders-backoffice': r.cash_account_read === true && r.holding_read === true && r.cancel_order === true,
+        '011-market-data': (r.tradable_instruments ?? 0) > 0 && (r.quotes ?? 0) > 0,
+      },
+      privileges: {
+        trade_order_read: r.trade_order_read === true,
+        cash_account_read: r.cash_account_read === true,
+        holding_read: r.holding_read === true,
+        cash_ledger_read: r.cash_ledger_read === true,
+        execute_order: r.execute_order === true,
+        cancel_order: r.cancel_order === true,
+      },
+      market: {
+        tradable_instruments: r.tradable_instruments ?? null,
+        bond_terms: r.bond_terms ?? null,
+        quotes: r.quotes ?? null,
+      },
+      users: r.users ?? null,
+      market_application_connection: await marketProbe(),
+    };
+  } catch (error) {
+    return { reachable: true, error: String((error as Error).message ?? error).slice(0, 200) };
+  } finally {
+    client.release();
+  }
+}
+
 async function storageProbe() {
   const { AWS_ENDPOINT_URL_S3: endpoint, AWS_REGION: region, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey } = process.env;
   if (!endpoint || !region || !accessKeyId || !secretAccessKey) return { configured: false };
@@ -77,6 +160,7 @@ async function sessionProbe() {
 
 export async function GET(request: Request) {
   if (new URL(request.url).searchParams.get('probe') === 'session') return reply(await sessionProbe());
+  if (new URL(request.url).searchParams.get('probe') === 'back-office') return reply(await backOfficeProbe());
   const sslmode = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).searchParams.get('sslmode') : null;
   return reply({
     env: {
