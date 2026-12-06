@@ -56,7 +56,7 @@ const date = (value: string) => new Date(value).toLocaleString('fr-FR', { dateSt
 const initials = (first: string, last: string) => `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[#0a2f5c] focus:ring-2 focus:ring-[#0a2f5c]/15';
 const controlClass = 'w-full rounded-xl border border-[#e5eaf0] bg-white px-3 py-2.5 text-xs font-semibold text-[#0a2f5c] outline-none transition focus:border-[#0a2f5c] focus:ring-2 focus:ring-[#0a2f5c]/15';
-const panelClass = 'rounded-2xl border border-[#e5eaf0] bg-white shadow-[0_4px_25px_#0a2f5c08]';
+const panelClass = 'rounded-xl border border-[#e5eaf0] bg-white shadow-[0_4px_25px_#0a2f5c03]';
 const actionBase = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
 const avatarClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(160deg,#0a2f5c,#0d3a68)] text-[10px] font-bold text-[#dbb942]';
 const sidebarWidth = 'lg:pl-[272px]';
@@ -418,45 +418,45 @@ export default function Admin() {
           {section === 'overview' && (() => {
             const stats = [
               {
-                label: 'Dépôts et retraits à traiter', value: String(pending.length), icon: Clock, tone: 'bg-amber-50 text-amber-600',
-                desc: 'Demandes envoyées par les investisseurs qui attendent votre décision (crédit ou refus).',
-              },
-              {
-                label: 'Dépôts reçus', value: String(depositsCount), icon: ArrowDownLeft, tone: 'bg-[#0a2f5c]/5 text-[#0a2f5c]',
-                desc: 'Nombre total de demandes de dépôt depuis l’ouverture de la console, activation comprise.',
-              },
-              {
-                label: 'Retraits demandés', value: String(withdrawalsCount), icon: ArrowUpRight, tone: 'bg-sky-50 text-sky-600',
-                desc: 'Nombre total de demandes de retrait soumises par les investisseurs.',
-              },
-              {
-                label: 'Montant total crédité', value: `${fmt(creditedTotal)} F`, icon: CircleDollarSign, tone: 'bg-emerald-50 text-emerald-600',
+                label: 'Total crédité', value: `${fmt(creditedTotal)} FCFA`, icon: CircleDollarSign,
                 desc: 'Somme des dépôts confirmés et versés sur les comptes investisseurs.',
               },
               {
-                label: 'Montant en instance', value: `${fmt(pendingTotal)} F`, icon: Hourglass, tone: 'bg-violet-50 text-violet-600',
+                label: 'Dépôts et retraits à traiter', value: String(pending.length), icon: Clock,
+                desc: 'Demandes envoyées par les investisseurs qui attendent votre décision (crédit ou refus).',
+              },
+              {
+                label: 'Dépôts reçus', value: String(depositsCount), icon: ArrowDownLeft,
+                desc: 'Nombre total de demandes de dépôt depuis l’ouverture de la console, activation comprise.',
+              },
+              {
+                label: 'Retraits demandés', value: String(withdrawalsCount), icon: ArrowUpRight,
+                desc: 'Nombre total de demandes de retrait soumises par les investisseurs.',
+              },
+              {
+                label: 'Montant en instance', value: `${fmt(pendingTotal)} FCFA`, icon: Hourglass,
                 desc: 'Somme des demandes qui attendent encore une décision.',
               },
               {
-                label: 'Dépôts d’activation', value: String(activationsCount), icon: BadgeCheck, tone: 'bg-[#c9a227]/10 text-[#a4862a]',
+                label: 'Dépôts d’activation', value: String(activationsCount), icon: BadgeCheck,
                 desc: 'Premiers dépôts (100 000 FCFA minimum) qui ouvrent le compte investisseur.',
               },
             ];
             return <>
               <section className={`${panelClass} p-6`}>
-                <small className="mb-2 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Console d’administration</small>
+                <small className="mb-3 block text-[8px] font-[750] tracking-[1.6px] text-[#a4862a] max-[760px]:mb-[11px] max-[760px]:text-[7px] max-[760px]:tracking-[1.3px]">Console d’administration</small>
                 <h2 className="text-[26px] font-bold text-[#0a2f5c]">Vue d’ensemble</h2>
                 <p className="mt-1 text-sm text-slate-500">Activité des dépôts, des retraits et des dossiers clients, en temps réel.</p>
               </section>
-              <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
-                {stats.map(({ label, value, desc, icon: Icon, tone }, i) => (
-                  <div key={label} className="bo-fade-up flex items-start gap-3.5 rounded-2xl border border-[#e5eaf0] bg-white p-4 shadow-[0_4px_25px_#0a2f5c08]" style={{ animationDelay: `${i * 60}ms` }}>
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50"><Icon size={18} className={tone} /></span>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold leading-snug text-[#0a2f5c]">{label}</p>
-                      <b className="text-xl leading-tight text-[#0a2f5c] tabular-nums">{value}</b>
-                      <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{desc}</p>
+              <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 max-[900px]:grid-cols-2">
+                {stats.map(({ label, value, desc, icon: Icon }, i) => (
+                  <div key={label} className="bo-fade-up flex flex-col gap-[7px] rounded-xl border border-[#e5eaf0] bg-white p-[18px] shadow-[0_4px_25px_#0a2f5c03]" style={{ animationDelay: `${i * 60}ms` }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <small className="text-[10px] font-bold uppercase tracking-[1.1px] text-[#77818f]">{label}</small>
+                      <Icon size={16} className="shrink-0 text-[#c9a227]" />
                     </div>
+                    <b className="text-[21px] leading-[1.2] text-[#0a2f5c] tabular-nums">{value}</b>
+                    <p className="text-[10px] leading-snug text-slate-400">{desc}</p>
                   </div>
                 ))}
               </div>
@@ -648,7 +648,7 @@ export default function Admin() {
               <div className="overflow-x-auto border-t border-[#eef2f7]">
                 <table className="w-full min-w-[1080px] border-collapse text-left text-sm">
                   <thead>
-                    <tr className="bg-[#f8fafc] text-[10px] uppercase tracking-[1.1px] text-[#77818f]">
+                    <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
                       <th scope="col" className="px-4 py-3.5 font-bold">N° de série</th>
                       <th scope="col" className="px-4 py-3.5 font-bold">Investisseur</th>
                       <th scope="col" className="px-4 py-3.5 font-bold">Type</th>
@@ -663,7 +663,7 @@ export default function Admin() {
                   <tbody>
                     {visible.map(r => (
                       <tr key={r.id} id={`op-${r.id}`}
-                        className={`border-t border-[#f1f5f9] transition-colors hover:bg-[#f8fafc]/80 ${highlightId === r.id ? 'bo-flash shadow-[inset_3px_0_0_#c9a227]' : ''}`}>
+                        className={`border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40 ${highlightId === r.id ? 'bo-flash shadow-[inset_3px_0_0_#c9a227]' : ''}`}>
                         <td className="px-4 py-4">
                           <code className="rounded-md border border-[#e5eaf0] bg-white px-2 py-1 text-[11px] font-bold tracking-wider text-[#0a2f5c] shadow-sm">{r.serial_code ?? '—'}</code>
                         </td>
@@ -770,7 +770,7 @@ export default function Admin() {
               <div className="overflow-x-auto border-t border-[#eef2f7]">
                 <table className="w-full min-w-[860px] border-collapse text-left text-sm">
                   <thead>
-                    <tr className="bg-[#f8fafc] text-[10px] uppercase tracking-[1.1px] text-[#77818f]">
+                    <tr className="bg-[#0a2f5c] text-[10px] uppercase tracking-[1.1px] text-white">
                       <th scope="col" className="px-4 py-3.5 font-bold">Client</th>
                       <th scope="col" className="px-4 py-3.5 font-bold">Pièces déposées</th>
                       <th scope="col" className="px-4 py-3.5 font-bold">Statut du dossier</th>
@@ -781,7 +781,7 @@ export default function Admin() {
                   </thead>
                   <tbody>
                     {kycVisible.map(k => (
-                      <tr key={k.user_id} className="border-t border-[#f1f5f9] transition-colors hover:bg-[#f8fafc]/80">
+                      <tr key={k.user_id} className="border-t border-[#f1f5f9] transition-colors odd:bg-[#f8fafc]/50 hover:bg-[#f1f5f9]/40">
                         <td className="px-4 py-4">
                           <span className="flex items-center gap-2.5">
                             <span className={avatarClass}>{initials(k.first_name, k.last_name)}</span>
