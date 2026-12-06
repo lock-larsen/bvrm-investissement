@@ -1,53 +1,70 @@
-import { request } from 'node:https';
-import { investor } from '../../../../lib/db';
+import { investor, DatabaseUnavailableError } from '../../../../lib/db';
+import { statementCsv, statementXlsx, statementPdf, type StatementData, type StatementFormat } from '../../../../lib/statement';
 
-function statement(url: string, secret: string, body: string) {
-  return new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
-    const target = new URL(url);
-    if (target.protocol !== 'https:' || target.username || target.password) return reject(Error('Invalid function URL'));
-    const outgoing = request(target, {
-      method: 'POST', signal: AbortSignal.timeout(12000),
-      headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
-    }, response => {
-      if (response.statusCode !== 200) {
-        response.resume();
-        reject(Error('Statement unavailable'));
-        return;
-      }
-      const parts: Buffer[] = [];
-      let size = 0;
-      response.on('error', reject);
-      response.on('data', (part: Buffer) => {
-        size += part.length;
-        if (size > 256 * 1024) response.destroy(Error('Statement too large'));
-        else parts.push(part);
-      });
-      response.on('end', () => resolve(Uint8Array.from(Buffer.concat(parts))));
-    });
-    outgoing.on('error', reject);
-    outgoing.end(body);
-  });
-}
+const formats: Record<StatementFormat, { type: string; extension: string }> = {
+  csv: { type: 'text/csv; charset=utf-8', extension: 'csv' },
+  xlsx: { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', extension: 'xlsx' },
+  pdf: { type: 'application/pdf', extension: 'pdf' },
+};
 
-export async function GET() {
+export async function GET(request: Request) {
   const account = await investor();
   if (!account) return new Response(null, { status: 401 });
-  const url = process.env.NEON_FUNCTION_URL;
-  const secret = process.env.NEON_FUNCTION_SECRET;
-  if (!url || !secret) return new Response('Relevé temporairement indisponible.', { status: 503 });
+  const formatParam = new URL(request.url).searchParams.get('format') ?? 'csv';
+  if (formatParam !== 'csv' && formatParam !== 'xlsx' && formatParam !== 'pdf')
+    return new Response('Format de relevé inconnu.', { status: 400 });
+  const format: StatementFormat = formatParam;
   try {
-    const [rows] = await account.run(db => [
-      db`select i.code,o.side,o.quantity,o.unit_price,o.gross,o.fee,o.status,o.created_at from bvrm.trade_order o join bvrm.instrument i on i.id=o.instrument_id order by o.created_at desc limit 500`,
+    const [[profile], [wallet], positions, orders, operations] = await account.run(db => [
+      db`select full_name from bvrm.account_status`,
+      db`select available,reserved from bvrm.cash_account`,
+      db`select i.code,h.available,h.reserved from bvrm.holding h join bvrm.instrument i on i.id=h.instrument_id where h.available+h.reserved>0 order by i.code`,
+      db`select o.created_at,i.code,o.side,o.order_type,o.quantity,o.unit_price,o.gross,o.fee,o.status from bvrm.trade_order o join bvrm.instrument i on i.id=o.instrument_id order by o.created_at desc limit 500`,
+      db`select kind,amount,channel,provider,status,serial_code,is_activation,created_at from bvrm.operation_request order by created_at desc limit 500`,
     ]);
-    const csv = await statement(url, secret, JSON.stringify(rows));
-    return new Response(csv, {
+    const statusLabel: Record<string, string> = {
+      pending: 'En attente', processing: 'En traitement', completed: 'Crédité',
+      executed: 'Exécuté', cancelled: 'Annulé',
+    };
+    const channelLabel = (channel: string | null) =>
+      channel === 'mobile_money' ? 'Mobile Money' : channel === 'bank' ? 'Virement bancaire' : null;
+    const data: StatementData = {
+      holder: { name: profile?.full_name ?? account.user.name ?? account.user.email, email: account.user.email, generatedAt: new Date() },
+      wallet: { available: Number(wallet?.available ?? 0), reserved: Number(wallet?.reserved ?? 0) },
+      positions: positions.map(p => ({ code: p.code, available: Number(p.available), reserved: Number(p.reserved) })),
+      operations: operations.map(o => ({
+        date: o.created_at,
+        label: o.kind === 'deposit' ? (o.is_activation ? 'Dépôt d’activation' : 'Dépôt') : o.kind === 'withdrawal' ? 'Retrait' : 'Attestation',
+        channel: o.kind === 'certificate' ? null : channelLabel(o.channel),
+        amount: o.amount === null ? null : Number(o.amount),
+        serial: o.serial_code,
+        status: o.kind === 'deposit' && o.status === 'pending' ? 'En attente de l’agent' : statusLabel[o.status] ?? o.status,
+      })),
+      orders: orders.map(o => ({
+        date: o.created_at,
+        code: o.code,
+        side: o.side === 'buy' ? 'Achat' : 'Vente',
+        orderType: o.order_type === 'limit' ? 'Cours limité' : 'Au marché',
+        quantity: Number(o.quantity),
+        unitPrice: o.unit_price === null ? null : Number(o.unit_price),
+        gross: Number(o.gross),
+        fee: Number(o.fee),
+        status: statusLabel[o.status] ?? o.status,
+      })),
+    };
+    const stamp = data.holder.generatedAt.toISOString().slice(0, 10);
+    const filename = `releve-bvrm-${stamp}.${formats[format].extension}`;
+    const body = format === 'csv' ? statementCsv(data) : format === 'xlsx' ? statementXlsx(data) : statementPdf(data);
+    return new Response(body as BodyInit, {
       headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="releve-simulation.csv"',
+        'Content-Type': formats[format].type,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'Cache-Control': 'private, no-store',
       },
     });
-  } catch {
-    return new Response('Relevé temporairement indisponible.', { status: 503 });
+  } catch (error) {
+    console.error('Génération du relevé impossible.', error);
+    const status = error instanceof DatabaseUnavailableError ? 503 : 500;
+    return new Response('Relevé temporairement indisponible. Réessayez dans un instant.', { status });
   }
 }
