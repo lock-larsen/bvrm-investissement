@@ -1124,7 +1124,7 @@ export default function Site({
           </main>
         </>
       ) : (
-        <main className={page === "Mon espace" ? "dashpage" : "subpage"}>
+        <main className={page === "Mon espace" ? "max-w-none p-0" : "subpage"}>
           {page !== "Mon espace" && <div className="breadcrumb">
             <button onClick={() => nav("Accueil")} suppressHydrationWarning>Accueil</button>
             <ChevronRight size={14} />
