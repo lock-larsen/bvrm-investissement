@@ -191,7 +191,7 @@ export default function Admin() {
     const known = knownRequests.current;
     if (degraded) {
       setMessageType('error');
-      setMessage('Onglets Ordres et Investisseurs indisponibles : la migration 010 n\'est pas appliquée sur la base connectée (voir /api/diagnostic?probe=back-office).');
+      setMessage(`Onglets Ordres et Investisseurs indisponibles : ${(data.degraded as { reason?: string })?.reason || 'erreur de lecture (voir /api/diagnostic?probe=back-office)'}`);
     } else if (!known) {
       const pendingNew = moneyRequests.filter(req => req.status === 'pending');
       if (pendingNew.length) playRequestAlert();

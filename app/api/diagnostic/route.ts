@@ -51,6 +51,28 @@ async function marketProbe() {
   }
 }
 
+// Rejoue les VRAIES requêtes Ordres/Investisseurs par le même chemin que
+// l'API (staffRun + builder), pour détecter ce qu'un simple contrôle de
+// privilèges ne voit pas (schéma dérivant, requête mal construite, RLS…).
+async function queriesProbe() {
+  try {
+    const [{ staffRun }, queries] = await Promise.all([
+      import('../../../lib/staff'),
+      import('../../../lib/backoffice-queries'),
+    ]);
+    const [orders, investors] = await staffRun(() => [
+      queries.ordersListQuery(),
+      queries.investorsListQuery(),
+    ]);
+    return { reachable: true, orders_rows: orders.length, investors_rows: investors.length };
+  } catch (error) {
+    return {
+      reachable: false,
+      error: String((error as Error).message ?? error).replace(/\s+/g, ' ').slice(0, 200),
+    };
+  }
+}
+
 async function backOfficeProbe() {
   const { staffDatabase } = await import('../../../lib/staff');
   let pool;
@@ -98,6 +120,7 @@ async function backOfficeProbe() {
         quotes: r.quotes ?? null,
       },
       users: r.users ?? null,
+      queries: await queriesProbe(),
       market_application_connection: await marketProbe(),
     };
   } catch (error) {
@@ -105,6 +128,7 @@ async function backOfficeProbe() {
   } finally {
     client.release();
   }
+
 }
 
 async function storageProbe() {

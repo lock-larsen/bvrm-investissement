@@ -5,6 +5,9 @@ import {
 } from '../../../lib/staff';
 import { sendDepositCreditedEmail } from '../../../lib/email';
 import { DatabaseUnavailableError } from '../../../lib/db';
+import {
+  ordersListQuery, investorOrdersQuery, investorsListQuery, decideOrderQuery,
+} from '../../../lib/backoffice-queries';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 const reply = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -12,17 +15,6 @@ const reply = (body: unknown, status = 200, extra: Record<string, string> = {}) 
 const uuid = (value: unknown) =>
   typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : '');
-
-const orderColumns = `
-  t.id, t.user_id, t.side, t.order_type, t.quantity, t.unit_price, t.gross, t.fee,
-  t.status, t.created_at, t.closed_at, i.code, i.name, i.kind,
-  bt.coupon_rate, bt.maturity_date,
-  u.first_name, u.last_name`;
-const orderFrom = `
-  from bvrm.trade_order t
-  join bvrm.instrument i on i.id = t.instrument_id
-  join bvrm.users u on u.user_id = t.user_id
-  left join bvrm.bond_terms bt on bt.instrument_id = i.id`;
 
 export async function GET(request: Request) {
   const email = staffEmailFromRequest(request);
@@ -66,9 +58,7 @@ export async function GET(request: Request) {
                              order by qq.quoted_at desc limit 1) q on true
           where h.user_id = ${investorId} and h.available + h.reserved > 0
           order by i.kind, i.code`,
-        db`select ${orderColumns} ${orderFrom}
-          where t.user_id = ${investorId}
-          order by t.created_at desc limit 200`,
+        investorOrdersQuery(investorId),
       ]);
       if (!profile) return reply({ error: 'Investisseur introuvable.' }, 404);
       return reply({ profile, operations, holdings, orders });
@@ -103,34 +93,19 @@ export async function GET(request: Request) {
     ]);
     let orders: unknown[] = [];
     let investors: unknown[] = [];
-    let degraded: { orders: boolean; investors: boolean } | undefined;
+    let degraded: { orders: boolean; investors: boolean; reason?: string } | undefined;
     try {
-      [orders, investors] = await staffRun(db => [
-        db`select ${orderColumns} ${orderFrom}
-          order by (t.status = 'pending') desc, t.created_at desc
-          limit 200`,
-        db`select u.user_id, u.first_name, u.last_name, u.phone, u.country_code,
-          u.created_at, u.activated_at, k.status as kyc_status,
-          (select o.contact_email from bvrm.operation_request o
-            where o.user_id = u.user_id and o.contact_email is not null
-            order by o.created_at desc limit 1) as contact_email,
-          coalesce(c.available, 0) as cash_available, coalesce(c.reserved, 0) as cash_reserved,
-          (select count(*)::int from bvrm.trade_order t where t.user_id = u.user_id) as order_count,
-          (select coalesce(sum(h.available * q.price + h.reserved * q.price), 0)::numeric
-            from bvrm.holding h
-            join lateral (select price from bvrm.quote qq
-                          where qq.instrument_id = h.instrument_id
-                          order by qq.quoted_at desc limit 1) q on true
-            where h.user_id = u.user_id) as portfolio_value
-        from bvrm.users u
-        left join bvrm.kyc_case k on k.user_id = u.user_id
-        left join bvrm.cash_account c on c.user_id = u.user_id
-        order by u.created_at desc
-        limit 200`,
+      [orders, investors] = await staffRun(() => [
+        ordersListQuery(),
+        investorsListQuery(),
       ]);
     } catch (error) {
-      console.error('[back-office] Ordres et investisseurs indisponibles (migration 010 appliquée sur cette base ?).', error);
-      degraded = { orders: true, investors: true };
+      console.error('[back-office] Ordres et investisseurs indisponibles.', error);
+      degraded = {
+        orders: true,
+        investors: true,
+        reason: message(error).replace(/\s+/g, ' ').slice(0, 200) || 'Erreur inconnue.',
+      };
     }
     return reply({ email, requests, kycCases, orders, investors, degraded });
   } catch (error) {
@@ -195,10 +170,8 @@ export async function POST(request: Request) {
         [db`select user_id, status from bvrm.trade_order where id = ${body.id}`]);
       if (!order) return reply({ error: 'Ordre introuvable.' }, 404);
       if (order.status !== 'pending') return reply({ error: 'Ordre déjà clôturé.' }, 409);
-      await runAsStaff(order.user_id, db =>
-        [db`select ${body.action === 'execute-order'
-          ? `bvrm.execute_order(${body.id}::uuid)`
-          : `bvrm.cancel_order(${body.id}::uuid)`} as done`]);
+      await runAsStaff(order.user_id, () =>
+        [decideOrderQuery(body.action, body.id)]);
       return reply({ ok: true });
     }
 

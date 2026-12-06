@@ -31,6 +31,13 @@ export function sql(strings: TemplateStringsArray, ...values: unknown[]) {
   return { text, values };
 }
 
+// Requête brute : ${...} du builder sql produit un paramètre $N, pas une
+// substitution de texte. Pour les fragments SQL (colonnes, jointures), passer
+// par raw() qui assemble le texte côté serveur d'application.
+export function raw(text: string, values: unknown[] = []) {
+  return { text, values };
+}
+
 export class DatabaseUnavailableError extends Error {
   constructor(cause: unknown) {
     super("Could not connect to PostgreSQL", { cause });
