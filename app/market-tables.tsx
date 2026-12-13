@@ -36,6 +36,7 @@ export type MarketSnapshot = {
   stocks: Stock[];
   bonds: Bond[];
   indices: Index[];
+  sessionDate?: string;
 };
 
 const thClass =
@@ -135,12 +136,10 @@ export function MarketTabs({
 function EditablePrice({
   value,
   suffix,
-  allowNegative = false,
   onSave,
 }: {
   value: number;
   suffix?: string;
-  allowNegative?: boolean;
   onSave: (n: number) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(String(value));
@@ -148,7 +147,7 @@ function EditablePrice({
   useEffect(() => setDraft(String(value)), [value]);
   async function save() {
     const n = Number(draft);
-    if (!Number.isFinite(n) || (allowNegative ? Math.abs(n) > 100 : n <= 0 || n > 100000000))
+    if (!Number.isFinite(n) || n <= 0 || n > 100000000)
       return;
     setState("busy");
     try {
@@ -470,10 +469,12 @@ function BondsPanel({
 
 function IndicesPanel({
   indexList,
+  headerDate,
   editable = false,
   onSaveQuote,
 }: {
   indexList?: Index[];
+  headerDate?: string;
   editable?: boolean;
   onSaveQuote?: (input: QuoteInput) => Promise<void>;
 }) {
@@ -488,7 +489,7 @@ function IndicesPanel({
           {"▦"}
         </span>
         <b className="text-[11px] text-[#0a2f5c] max-[760px]:text-xs">
-          Cours de clôture officielle du {sessionDate}
+          Cours de clôture officielle du {headerDate ?? sessionDate}
         </b>
       </div>
       <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] items-center gap-[25px] max-[1250px]:gap-[15px] max-[760px]:grid-cols-1 max-[760px]:gap-[18px]">
@@ -506,27 +507,20 @@ function IndicesPanel({
                   value={s.price}
                   suffix="points"
                   onSave={(n) =>
-                    onSaveQuote({
-                      kind: "index",
-                      code: s.code,
-                      price: n,
-                      change: s.change,
-                    })
+                    onSaveQuote({ kind: "index", code: s.code, price: n })
                   }
                 />
-                <EditablePrice
-                  value={s.change}
-                  suffix="% variation"
-                  allowNegative
-                  onSave={(n) =>
-                    onSaveQuote({
-                      kind: "index",
-                      code: s.code,
-                      price: s.price,
-                      change: n,
-                    })
-                  }
-                />
+                <small className="text-[8px] text-[#8c98a6]">
+                  Variation recalculée automatiquement d'après le cours
+                  précédent :{" "}
+                  <span
+                    className={
+                      s.change < 0 ? "text-[#dc2626]" : "text-[#16a34a]"
+                    }
+                  >
+                    {variation(s.change)}
+                  </span>
+                </small>
               </div>
             ) : (
               <b className="mt-[3px] flex items-center gap-2.5 whitespace-nowrap text-[15px] text-[#0a2f5c] max-[1250px]:gap-1.5 max-[1250px]:text-[13px]">
@@ -588,6 +582,7 @@ export function MarketCard({
       ) : tab === "Indices" ? (
         <IndicesPanel
           indexList={data?.indices}
+          headerDate={data?.sessionDate}
           editable={editable}
           onSaveQuote={onSaveQuote}
         />

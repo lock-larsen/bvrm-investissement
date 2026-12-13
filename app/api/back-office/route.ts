@@ -4,7 +4,7 @@ import { staffRun, runAsStaff, runAsStaffEmail } from '../../../lib/staff';
 import { sendDepositCreditedEmail } from '../../../lib/email';
 import { isStrongPassword } from '../../../lib/onboarding';
 import { DatabaseUnavailableError } from '../../../lib/db';
-import { updateQuote, type QuoteKind } from '../../../lib/market-store';
+type QuoteKind = 'stock' | 'bond' | 'index';
 import {
   ordersListQuery, investorOrdersQuery, investorsListQuery, decideOrderQuery,
 } from '../../../lib/backoffice-queries';
@@ -256,11 +256,29 @@ export async function POST(request: Request) {
     if (body.action === 'update-quote') {
       if (!(['stock', 'bond', 'index'] as QuoteKind[]).includes(body.kind) ||
         typeof body.code !== 'string' || !/^[A-Z0-9.]{1,20}$/.test(body.code) ||
-        !Number.isFinite(body.price) || body.price <= 0 || body.price > 100000000 ||
-        (body.change !== undefined && (!Number.isFinite(body.change) || body.change < -100 || body.change > 100)))
+        !Number.isFinite(body.price) || body.price <= 0 || body.price > 100000000)
         return reply({ error: 'Cotation invalide.' }, 400);
-      if (!updateQuote(body.kind, body.code, Number(body.price), body.change === undefined ? undefined : Number(body.change)))
-        return reply({ error: 'Titre ou indice inconnu.' }, 404);
+      // Nouvelle ligne de cotation dans bvrm.quote : la variation affichée est
+      // recalculée par la vue bvrm.instrument_last_quote par rapport au cours
+      // précédent (source « prototype-demo », horodatage à l'horloge).
+      const dbKind = body.kind === 'stock' ? 'equity' : body.kind;
+      try {
+        const [[inserted]] = await staffRun(db => [
+          db`insert into bvrm.quote (instrument_id, source_id, quoted_at, price)
+             select i.id,
+                    (select id from bvrm.market_data_source where name = 'prototype-demo'),
+                    clock_timestamp(),
+                    ${Number(body.price)}
+               from bvrm.instrument i
+              where i.code = ${body.code} and i.kind = ${dbKind}
+              returning instrument_id`,
+        ]);
+        if (!inserted) return reply({ error: 'Titre ou indice inconnu.' }, 404);
+      } catch (error) {
+        if ((error as { code?: string }).code === '42501')
+          return reply({ error: 'Écriture des cotations non autorisée : exécutez le script db/013-quote-edit.sql dans la base (voir README de la PR).' }, 500);
+        throw error;
+      }
       return reply({ ok: true });
     }
 

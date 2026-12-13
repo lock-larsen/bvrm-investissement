@@ -211,13 +211,21 @@ export default function Admin() {
       throw Error(error);
     }
     setMessageType('ok');
-    setMessage(`Cotation mise à jour : ${input.code}.`);
-    setMarketData(prev => {
-      if (!prev) return prev;
-      if (input.kind === 'index') return { ...prev, indices: prev.indices.map(i => i.code === input.code ? { ...i, price: input.price, change: input.change ?? i.change } : i) };
-      if (input.kind === 'stock') return { ...prev, stocks: prev.stocks.map(s => s.code === input.code ? { ...s, price: input.price } : s) };
-      return { ...prev, bonds: prev.bonds.map(b => b.code === input.code ? { ...b, price: input.price } : b) };
-    });
+    setMessage(`Cotation enregistrée dans la base : ${input.code}.`);
+    // La variation est recalculée par la base (bvrm.instrument_last_quote) :
+    // on relit l'instantané plutôt que de modifier localement.
+    try {
+      const m = await fetch('/api/marche', { cache: 'no-store' });
+      if (!m.ok) throw Error('indisponible');
+      setMarketData(await m.json());
+    } catch {
+      setMarketData(prev => {
+        if (!prev) return prev;
+        if (input.kind === 'index') return { ...prev, indices: prev.indices.map(i => i.code === input.code ? { ...i, price: input.price } : i) };
+        if (input.kind === 'stock') return { ...prev, stocks: prev.stocks.map(s => s.code === input.code ? { ...s, price: input.price } : s) };
+        return { ...prev, bonds: prev.bonds.map(b => b.code === input.code ? { ...b, price: input.price } : b) };
+      });
+    }
   }, []);
   const load = useCallback(async () => {
     const r = await fetch('/api/back-office', { cache: 'no-store' });
@@ -1415,7 +1423,7 @@ export default function Admin() {
                 <div>
                   <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Salle de marché</small>
                   <h2 className="text-[22px] font-bold text-[#0a2f5c]">Gestion des cotations</h2>
-                  <p className="mt-0.5 text-xs text-slate-400">Modifiez les cotations des actions et obligations et les cours de clôture officiels des indices. Les achats et ventes restent du ressort des investisseurs.</p>
+                  <p className="mt-0.5 text-xs text-slate-400">Modifiez les cotations des actions et obligations et les cours de clôture officiels des indices. Chaque modification est enregistrée dans la base de données et devient visible sur le site public. Les achats et ventes restent du ressort des investisseurs.</p>
                 </div>
               </div>
               <div className="p-6">
