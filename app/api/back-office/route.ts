@@ -4,6 +4,7 @@ import { staffRun, runAsStaff, runAsStaffEmail } from '../../../lib/staff';
 import { sendDepositCreditedEmail } from '../../../lib/email';
 import { isStrongPassword } from '../../../lib/onboarding';
 import { DatabaseUnavailableError } from '../../../lib/db';
+import { updateQuote, type QuoteKind } from '../../../lib/market-store';
 import {
   ordersListQuery, investorOrdersQuery, investorsListQuery, decideOrderQuery,
 } from '../../../lib/backoffice-queries';
@@ -249,6 +250,17 @@ export async function POST(request: Request) {
       if (order.status !== 'pending') return reply({ error: 'Ordre déjà clôturé.' }, 409);
       await runAsStaff(order.user_id, () =>
         [decideOrderQuery(body.action, body.id)]);
+      return reply({ ok: true });
+    }
+
+    if (body.action === 'update-quote') {
+      if (!(['stock', 'bond', 'index'] as QuoteKind[]).includes(body.kind) ||
+        typeof body.code !== 'string' || !/^[A-Z0-9.]{1,20}$/.test(body.code) ||
+        !Number.isFinite(body.price) || body.price <= 0 || body.price > 100000000 ||
+        (body.change !== undefined && (!Number.isFinite(body.change) || body.change < -100 || body.change > 100)))
+        return reply({ error: 'Cotation invalide.' }, 400);
+      if (!updateQuote(body.kind, body.code, Number(body.price), body.change === undefined ? undefined : Number(body.change)))
+        return reply({ error: 'Titre ou indice inconnu.' }, 404);
       return reply({ ok: true });
     }
 
