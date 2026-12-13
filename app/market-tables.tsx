@@ -1,9 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRight, ArrowUpRight, Plus, Search, X } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import {
   bonds,
+  indices,
   stocks,
   sessionDate,
   fmt,
@@ -13,9 +21,22 @@ import {
 import { Button } from "../components/ui/button";
 import { CountNumber } from "../components/count-number";
 
-export type MarketTab = "Actions" | "Obligations";
+export type MarketTab = "Actions" | "Obligations" | "Indices";
 export type TradeTarget = { name: string; code: string; price: number };
+export type QuoteInput = {
+  kind: "stock" | "bond" | "index";
+  code: string;
+  price: number;
+  change?: number;
+};
 type Stock = (typeof stocks)[number];
+type Bond = (typeof bonds)[number];
+type Index = (typeof indices)[number];
+export type MarketSnapshot = {
+  stocks: Stock[];
+  bonds: Bond[];
+  indices: Index[];
+};
 
 const thClass =
   "bg-[#f7f9fb] px-[18px] py-[13px] text-[8px] font-semibold tracking-[0.6px] text-[#929dad] max-[760px]:px-[13px] max-[760px]:py-[11px]";
@@ -70,13 +91,18 @@ export function Spark({
 export function MarketTabs({
   active,
   onTab,
+  showIndices = false,
 }: {
   active: MarketTab;
   onTab: (t: MarketTab) => void;
+  showIndices?: boolean;
 }) {
+  const tabs = showIndices
+    ? (["Actions", "Obligations", "Indices"] as const)
+    : (["Actions", "Obligations"] as const);
   return (
     <div className="flex h-[53px] items-stretch gap-[26px] border-b border-[#e8edf2] px-[23px] max-[760px]:h-12 max-[760px]:gap-[22px] max-[760px]:px-[15px]">
-      {(["Actions", "Obligations"] as const).map((tab) =>
+      {tabs.map((tab) =>
         tab === active ? (
           <button
             key={tab}
@@ -106,14 +132,75 @@ export function MarketTabs({
   );
 }
 
+function EditablePrice({
+  value,
+  suffix,
+  allowNegative = false,
+  onSave,
+}: {
+  value: number;
+  suffix?: string;
+  allowNegative?: boolean;
+  onSave: (n: number) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  const [state, setState] = useState<"idle" | "busy" | "ok">("idle");
+  useEffect(() => setDraft(String(value)), [value]);
+  async function save() {
+    const n = Number(draft);
+    if (!Number.isFinite(n) || (allowNegative ? Math.abs(n) > 100 : n <= 0 || n > 100000000))
+      return;
+    setState("busy");
+    try {
+      await onSave(n);
+      setState("ok");
+      setTimeout(() => setState("idle"), 1500);
+    } catch {
+      setState("idle");
+    }
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <input
+        type="number"
+        step="0.01"
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setState("idle");
+        }}
+        className="w-[76px] rounded border border-[#e0e7ee] bg-white px-1.5 py-1 text-[10px] text-[#29405b] outline-none focus:border-[#c9a227]"
+        aria-label={suffix || "Valeur"}
+      />
+      {suffix && (
+        <small className="text-[7px] font-normal text-[#9aa4b0]">{suffix}</small>
+      )}
+      <button
+        onClick={save}
+        disabled={state === "busy"}
+        className={`flex size-[20px] cursor-pointer items-center justify-center rounded-[4px] border text-[#8b9bad] hover:bg-[#0a2f5c] hover:text-white focus-ring disabled:cursor-not-allowed disabled:opacity-40 ${state === "ok" ? "border-[#c8ecd7] bg-[#e7f6ee] text-[#157347]" : "border-[#e4eaf0]"}`}
+        aria-label="Enregistrer"
+      >
+        {state === "ok" ? <Check size={12} /> : <ArrowRight size={12} />}
+      </button>
+    </span>
+  );
+}
+
 function StocksPanel({
   onTrade,
   onSelectStock,
   expandable,
+  stockList,
+  editable = false,
+  onSaveQuote,
 }: {
   onTrade: (t: TradeTarget) => void;
   onSelectStock?: (s: Stock) => void;
   expandable: boolean;
+  stockList?: Stock[];
+  editable?: boolean;
+  onSaveQuote?: (input: QuoteInput) => Promise<void>;
 }) {
   const [tick, setTick] = useState(0);
   const [query, setQuery] = useState("");
@@ -124,7 +211,8 @@ function StocksPanel({
     const a = setInterval(() => setTick((t) => t + 1), 2500);
     return () => clearInterval(a);
   }, []);
-  const filtered = stocks.filter(
+  const list = stockList ?? stocks;
+  const filtered = list.filter(
     (s) =>
       (s.code + " " + s.name).toLowerCase().includes(query.toLowerCase()) &&
       (sector === "Tous les secteurs" || s.sector === sector) &&
@@ -150,7 +238,7 @@ function StocksPanel({
           onChange={(e) => setSector(e.target.value)}
           className="ml-auto cursor-pointer rounded-md border border-[#e5eaf0] bg-white px-3 py-2 text-[10px] text-[#637185] focus-ring max-[760px]:ml-0 max-[760px]:w-[45%] max-[760px]:flex-1 max-[760px]:p-2 max-[760px]:text-[9px]"
         >
-          {["Tous les secteurs", ...new Set(stocks.map((s) => s.sector))].map(
+          {["Tous les secteurs", ...new Set(list.map((s) => s.sector))].map(
             (s) => (
               <option key={s}>{s}</option>
             ),
@@ -162,7 +250,7 @@ function StocksPanel({
           onChange={(e) => setCountry(e.target.value)}
           className="cursor-pointer rounded-md border border-[#e5eaf0] bg-white px-3 py-2 text-[10px] text-[#637185] focus-ring max-[760px]:w-[45%] max-[760px]:flex-1 max-[760px]:p-2 max-[760px]:text-[9px]"
         >
-          {["Tous les pays", ...new Set(stocks.map((s) => s.country))].map(
+          {["Tous les pays", ...new Set(list.map((s) => s.country))].map(
             (s) => (
               <option key={s}>{s}</option>
             ),
@@ -213,7 +301,10 @@ function StocksPanel({
                 </td>
                 <td
                   className={`${tdClass} ${numericClass} ${
-                    tick > 0 && s.id % 4 === tick % 4 && s.change !== 0
+                    !editable &&
+                    tick > 0 &&
+                    s.id % 4 === tick % 4 &&
+                    s.change !== 0
                       ? s.change > 0
                         ? "animate-flash"
                         : "animate-flash-red"
@@ -221,10 +312,27 @@ function StocksPanel({
                   }`}
                   key={s.code}
                 >
-                  <CountNumber text={fmt(s.price)} />{" "}
-                  <small className="ml-[3px] text-[7px] font-normal text-[#9aa4b0]">
-                    FCFA
-                  </small>
+                  {editable && onSaveQuote ? (
+                    <EditablePrice
+                      value={s.price}
+                      suffix="FCFA"
+                      onSave={(n) =>
+                        onSaveQuote({
+                          kind: "stock",
+                          code: s.code,
+                          price: n,
+                          change: s.change,
+                        })
+                      }
+                    />
+                  ) : (
+                    <>
+                      <CountNumber text={fmt(s.price)} />{" "}
+                      <small className="ml-[3px] text-[7px] font-normal text-[#9aa4b0]">
+                        FCFA
+                      </small>
+                    </>
+                  )}
                 </td>
                 <td className={tdClass}>
                   <span
@@ -279,7 +387,18 @@ function StocksPanel({
   );
 }
 
-function BondsPanel({ onTrade }: { onTrade: (t: TradeTarget) => void }) {
+function BondsPanel({
+  onTrade,
+  bondList,
+  editable = false,
+  onSaveQuote,
+}: {
+  onTrade: (t: TradeTarget) => void;
+  bondList?: Bond[];
+  editable?: boolean;
+  onSaveQuote?: (input: QuoteInput) => Promise<void>;
+}) {
+  const list = bondList ?? bonds;
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse whitespace-nowrap text-left">
@@ -300,7 +419,7 @@ function BondsPanel({ onTrade }: { onTrade: (t: TradeTarget) => void }) {
           </tr>
         </thead>
         <tbody>
-          {bonds.map((b) => (
+          {list.map((b) => (
             <tr key={b.code}>
               <td className={tdFirstClass}>
                 <b>{b.name}</b>
@@ -310,7 +429,19 @@ function BondsPanel({ onTrade }: { onTrade: (t: TradeTarget) => void }) {
               </td>
               <td className={tdClass}>{b.maturity}</td>
               <td className={tdClass}>{percent(b.coupon)}</td>
-              <td className={tdClass}>{fmt(b.price)} FCFA</td>
+              <td className={tdClass}>
+                {editable && onSaveQuote ? (
+                  <EditablePrice
+                    value={b.price}
+                    suffix="FCFA"
+                    onSave={(n) =>
+                      onSaveQuote({ kind: "bond", code: b.code, price: n })
+                    }
+                  />
+                ) : (
+                  `${fmt(b.price)} FCFA`
+                )}
+              </td>
               <td className={tdClass}>—</td>
               <td className={tdClass}>
                 <Button
@@ -329,6 +460,83 @@ function BondsPanel({ onTrade }: { onTrade: (t: TradeTarget) => void }) {
   );
 }
 
+function IndicesPanel({
+  indexList,
+  editable = false,
+  onSaveQuote,
+}: {
+  indexList?: Index[];
+  editable?: boolean;
+  onSaveQuote?: (input: QuoteInput) => Promise<void>;
+}) {
+  const list = indexList ?? indices;
+  return (
+    <div className="bg-[#fdfefe] px-5 py-[21px] max-[760px]:px-4 max-[760px]:py-[18px]">
+      <div className="mb-[18px] flex min-w-[230px] items-center gap-[11px] max-[760px]:min-w-0 max-[760px]:border-b max-[760px]:border-[#edf1f5] max-[760px]:pb-[14px]">
+        <span
+          aria-hidden
+          className="rounded-[7px] bg-[#f0f4f8] px-[9px] py-1 text-[23px] text-[#0a2f5c]"
+        >
+          {"▦"}
+        </span>
+        <b className="text-[11px] text-[#0a2f5c] max-[760px]:text-xs">
+          Cours de clôture officielle du {sessionDate}
+        </b>
+      </div>
+      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] items-center gap-[25px] max-[1250px]:gap-[15px] max-[760px]:grid-cols-1 max-[760px]:gap-[18px]">
+        {list.map((s) => (
+          <div
+            className="block border-l border-[#e9edf2] pl-[22px] max-[1250px]:pl-[15px]"
+            key={s.code}
+          >
+            <small className="block text-[8px] tracking-[0.5px] text-[#8c98a6]">
+              {s.name}
+            </small>
+            {editable && onSaveQuote ? (
+              <div className="mt-[7px] flex flex-col gap-1.5">
+                <EditablePrice
+                  value={s.price}
+                  suffix="points"
+                  onSave={(n) =>
+                    onSaveQuote({
+                      kind: "index",
+                      code: s.code,
+                      price: n,
+                      change: s.change,
+                    })
+                  }
+                />
+                <EditablePrice
+                  value={s.change}
+                  suffix="% variation"
+                  allowNegative
+                  onSave={(n) =>
+                    onSaveQuote({
+                      kind: "index",
+                      code: s.code,
+                      price: s.price,
+                      change: n,
+                    })
+                  }
+                />
+              </div>
+            ) : (
+              <b className="mt-[3px] flex items-center gap-2.5 whitespace-nowrap text-[15px] text-[#0a2f5c] max-[1250px]:gap-1.5 max-[1250px]:text-[13px]">
+                <CountNumber text={fmt(s.price) + " points"} />
+                <span
+                  className={`text-[8px] ${s.change < 0 ? "text-[#dc2626]" : "text-[#16a34a]"}`}
+                >
+                  {variation(s.change)}
+                </span>
+              </b>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function MarketCard({
   tab,
   onTab,
@@ -337,6 +545,10 @@ export function MarketCard({
   expandable = false,
   className = cardClass,
   dataReveal = false,
+  showIndices = false,
+  editable = false,
+  data,
+  onSaveQuote,
 }: {
   tab: MarketTab;
   onTab: (t: MarketTab) => void;
@@ -345,18 +557,36 @@ export function MarketCard({
   expandable?: boolean;
   className?: string;
   dataReveal?: boolean;
+  showIndices?: boolean;
+  editable?: boolean;
+  data?: MarketSnapshot;
+  onSaveQuote?: (input: QuoteInput) => Promise<void>;
 }) {
   return (
     <div data-reveal={dataReveal || undefined} className={className}>
-      <MarketTabs active={tab} onTab={onTab} />
+      <MarketTabs active={tab} onTab={onTab} showIndices={showIndices} />
       {tab === "Actions" ? (
         <StocksPanel
           onTrade={onTrade}
           onSelectStock={onSelectStock}
           expandable={expandable}
+          stockList={data?.stocks}
+          editable={editable}
+          onSaveQuote={onSaveQuote}
+        />
+      ) : tab === "Indices" ? (
+        <IndicesPanel
+          indexList={data?.indices}
+          editable={editable}
+          onSaveQuote={onSaveQuote}
         />
       ) : (
-        <BondsPanel onTrade={onTrade} />
+        <BondsPanel
+          onTrade={onTrade}
+          bondList={data?.bonds}
+          editable={editable}
+          onSaveQuote={onSaveQuote}
+        />
       )}
     </div>
   );

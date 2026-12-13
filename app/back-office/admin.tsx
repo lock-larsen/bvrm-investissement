@@ -9,7 +9,7 @@ import {
   Users, Wallet, X,
 } from 'lucide-react';
 import { fmt, indices, stocks, variation } from '../data';
-import { MarketCard, TradeDialog, type MarketTab, type TradeTarget } from '../market-tables';
+import { MarketCard, TradeDialog, type MarketSnapshot, type MarketTab, type QuoteInput, type TradeTarget } from '../market-tables';
 import { authRequest } from '../account-client';
 import { countries, isStrongPassword } from '../../lib/onboarding';
 import { RefreshButton } from '../../components/refresh-button';
@@ -169,6 +169,7 @@ export default function Admin() {
   const [orderFilters, setOrderFilters] = useState<OrderFilters>(emptyOrderFilters);
   const [marketTab, setMarketTab] = useState<MarketTab>('Actions');
   const [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null);
+  const [marketData, setMarketData] = useState<MarketSnapshot | null>(null);
   const [investorQuery, setInvestorQuery] = useState('');
   const [section, setSection] = useState<SectionId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -191,6 +192,34 @@ export default function Admin() {
   const [addAdminOpen, setAddAdminOpen] = useState(false);
   const [addAdminError, setAddAdminError] = useState('');
 
+  useEffect(() => {
+    if (section !== 'market' || marketData) return;
+    fetch('/api/marche', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : Promise.reject(Error('indisponible'))))
+      .then(setMarketData)
+      .catch(() => null);
+  }, [section, marketData]);
+  const saveQuote = useCallback(async (input: QuoteInput) => {
+    const r = await fetch('/api/back-office', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'update-quote', ...input }),
+    });
+    const result = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const error = result?.error || 'Mise à jour impossible.';
+      setMessageType('error');
+      setMessage(error);
+      throw Error(error);
+    }
+    setMessageType('ok');
+    setMessage(`Cotation mise à jour : ${input.code}.`);
+    setMarketData(prev => {
+      if (!prev) return prev;
+      if (input.kind === 'index') return { ...prev, indices: prev.indices.map(i => i.code === input.code ? { ...i, price: input.price, change: input.change ?? i.change } : i) };
+      if (input.kind === 'stock') return { ...prev, stocks: prev.stocks.map(s => s.code === input.code ? { ...s, price: input.price } : s) };
+      return { ...prev, bonds: prev.bonds.map(b => b.code === input.code ? { ...b, price: input.price } : b) };
+    });
+  }, []);
   const load = useCallback(async () => {
     const r = await fetch('/api/back-office', { cache: 'no-store' });
     if (r.status === 401) { setState('login'); return; }
@@ -1391,7 +1420,15 @@ export default function Admin() {
                 </div>
               </div>
               <div className="p-6">
-                <MarketCard tab={marketTab} onTab={setMarketTab} onTrade={setTradeTarget} />
+                <MarketCard
+                  tab={marketTab}
+                  onTab={setMarketTab}
+                  onTrade={setTradeTarget}
+                  data={marketData ?? undefined}
+                  showIndices
+                  editable
+                  onSaveQuote={saveQuote}
+                />
               </div>
             </section>
           )}
