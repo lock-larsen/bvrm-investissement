@@ -259,6 +259,9 @@ export default function Site({
   // Rechargées à chaque changement de page, au retour sur l'onglet et
   // toutes les 30 s, pour refléter immédiatement les modifications admin.
   // Sans réponse, les tableaux gardent la dernière séance connue.
+  const liveIndices = marketData?.indices ?? indices;
+  const liveStocks = marketData?.stocks ?? stocks;
+  const liveSessionDate = marketData?.sessionDate ?? sessionDate;
   useEffect(() => {
     let actif = true;
     const charger = () => {
@@ -660,7 +663,7 @@ export default function Site({
                 className="flex shrink-0 items-center gap-[35px] pr-[35px] max-[760px]:gap-6"
                 key={copy}
               >
-                {indices.map((s) => (
+                {liveIndices.map((s) => (
                   <span
                     key={s.code}
                     className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]"
@@ -674,7 +677,7 @@ export default function Site({
                     </em>
                   </span>
                 ))}
-                {stocks.map((s) => (
+                {liveStocks.map((s) => (
                   <span
                     key={s.code}
                     className="flex items-center gap-2.5 whitespace-nowrap max-[760px]:text-[9px]"
@@ -889,10 +892,10 @@ export default function Site({
                   ▦
                 </span>
                 <b className="text-[11px] text-[#0a2f5c] max-[760px]:text-xs">
-                  Cours de clôture officielle du {sessionDate}
+                  Cours de clôture officielle du {liveSessionDate}
                 </b>
               </div>
-              {indices.map((s) => (
+              {liveIndices.map((s) => (
                 <div
                   className="block border-l border-[#e9edf2] pl-[22px] max-[1250px]:pl-[15px]"
                   key={s.code}
