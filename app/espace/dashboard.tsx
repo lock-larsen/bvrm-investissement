@@ -353,12 +353,28 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [orderModal, setOrderModal] = useState<Row | null>(null);
   const [marketTab, setMarketTab] = useState<MarketTab>('Actions');
   const [marketData, setMarketData] = useState<MarketSnapshot | null>(null);
-  // Mêmes cotations que les pages publiques : lecture directe de la base.
+  // Mêmes cotations que les pages publiques : lecture directe de la base,
+  // rechargée au retour sur l'onglet et toutes les 30 s.
   useEffect(() => {
-    fetch('/api/marche')
-      .then(r => (r.ok ? r.json() : Promise.reject(Error('indisponible'))))
-      .then(setMarketData)
-      .catch(() => null);
+    let actif = true;
+    const charger = () => {
+      fetch('/api/marche', { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : Promise.reject(Error('indisponible'))))
+        .then(d => { if (actif) setMarketData(d); })
+        .catch(() => null);
+    };
+    charger();
+    const minuteur = setInterval(charger, 30000);
+    window.addEventListener('focus', charger);
+    window.addEventListener('pageshow', charger);
+    document.addEventListener('visibilitychange', charger);
+    return () => {
+      actif = false;
+      clearInterval(minuteur);
+      window.removeEventListener('focus', charger);
+      window.removeEventListener('pageshow', charger);
+      document.removeEventListener('visibilitychange', charger);
+    };
   }, []);
   const [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null);
   const [docModal, setDocModal] = useState<Row | null>(null);

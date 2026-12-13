@@ -255,14 +255,34 @@ export default function Site({
     [faq, setFaq] = useState(-1),
     [sessionName, setSessionName] = useState(""),
     [marketData, setMarketData] = useState<MarketSnapshot | null>(null);
-  // Cotations en direct depuis la base (bvrm.instrument_last_quote) ;
-  // sans réponse, les tableaux gardent la séance statique.
+  // Cotations en direct depuis la base (bvrm.instrument_last_quote).
+  // Rechargées à chaque changement de page, au retour sur l'onglet et
+  // toutes les 30 s, pour refléter immédiatement les modifications admin.
+  // Sans réponse, les tableaux gardent la dernière séance connue.
   useEffect(() => {
-    fetch("/api/marche")
-      .then((r) => (r.ok ? r.json() : Promise.reject(Error("indisponible"))))
-      .then(setMarketData)
-      .catch(() => null);
-  }, []);
+    let actif = true;
+    const charger = () => {
+      fetch("/api/marche", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(Error("indisponible"))))
+        .then((d) => {
+          if (actif) setMarketData(d);
+        })
+        .catch(() => null);
+    };
+    charger();
+    const minuteur = setInterval(charger, 30000);
+    const auRetour = () => charger();
+    window.addEventListener("focus", auRetour);
+    window.addEventListener("pageshow", auRetour);
+    document.addEventListener("visibilitychange", auRetour);
+    return () => {
+      actif = false;
+      clearInterval(minuteur);
+      window.removeEventListener("focus", auRetour);
+      window.removeEventListener("pageshow", auRetour);
+      document.removeEventListener("visibilitychange", auRetour);
+    };
+  }, [page]);
   useEffect(() => {
     const clock = () =>
       setTime(
