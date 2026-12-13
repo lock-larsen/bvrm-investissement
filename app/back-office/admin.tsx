@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
-  ArrowDownLeft, ArrowUpRight, ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleDollarSign, Clock,
-  ChevronRight, Eye, EyeOff, Hourglass, Inbox, KeyRound, Landmark, LayoutDashboard, LogOut, Menu,
-  RotateCcw, Search, ShieldCheck, TrendingUp, UserPlus, UserRound, Users, Wallet, X,
+  ArrowDownLeft, ArrowUpRight, ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, ChartNoAxesCombined,
+  CircleDollarSign, Clock, ChevronRight, Eye, EyeOff, Hourglass, Inbox, KeyRound, Landmark,
+  LayoutDashboard, LogOut, Menu, RotateCcw, Search, ShieldCheck, TrendingUp, UserPlus, UserRound,
+  Users, Wallet, X,
 } from 'lucide-react';
 import { fmt, indices, stocks, variation } from '../data';
+import { MarketCard, TradeDialog, type MarketTab, type TradeTarget } from '../market-tables';
 import { authRequest } from '../account-client';
 import { countries, isStrongPassword } from '../../lib/onboarding';
 import { RefreshButton } from '../../components/refresh-button';
@@ -57,7 +59,7 @@ type InvestorDetail = {
   orders: TradeOrder[];
 };
 type StaffAdmin = { email: string; full_name: string; phone: string | null; created_at: string };
-type SectionId = 'overview' | 'transactions' | 'kyc' | 'orders' | 'investors' | 'admins' | 'profile';
+type SectionId = 'overview' | 'transactions' | 'kyc' | 'orders' | 'market' | 'investors' | 'admins' | 'profile';
 type Filters = { query: string; kind: string; channel: string; status: string; date: string };
 const emptyFilters: Filters = { query: '', kind: 'all', channel: 'all', status: 'all', date: '' };
 type OrderFilters = { query: string; side: string; kind: string; status: string };
@@ -67,6 +69,7 @@ const navItems: { id: SectionId; label: string; icon: ComponentType<{ size?: num
   { id: 'transactions', label: 'Dépôts et retraits', icon: Wallet },
   { id: 'kyc', label: 'Validation KYC', icon: ShieldCheck },
   { id: 'orders', label: 'Ordres', icon: TrendingUp },
+  { id: 'market', label: 'Négociation', icon: ChartNoAxesCombined },
   { id: 'investors', label: 'Investisseurs', icon: Users },
   { id: 'admins', label: 'Administrateurs', icon: UserPlus },
   { id: 'profile', label: 'Mon profil', icon: UserRound },
@@ -164,6 +167,8 @@ export default function Admin() {
   const [investor, setInvestor] = useState<InvestorDetail | null>(null);
   const [investorLoading, setInvestorLoading] = useState(false);
   const [orderFilters, setOrderFilters] = useState<OrderFilters>(emptyOrderFilters);
+  const [marketTab, setMarketTab] = useState<MarketTab>('Actions');
+  const [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null);
   const [investorQuery, setInvestorQuery] = useState('');
   const [section, setSection] = useState<SectionId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -1376,6 +1381,20 @@ export default function Admin() {
             </section>
           )}
 
+          {section === 'market' && (
+            <section className={panelClass}>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef2f7] px-6 py-5">
+                <div>
+                  <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Salle de marché</small>
+                  <h2 className="text-[22px] font-bold text-[#0a2f5c]">Négociation directe</h2>
+                  <p className="mt-0.5 text-xs text-slate-400">Achetez et vendez actions et obligations exactement comme sur les pages Cotations et Obligations du site.</p>
+                </div>
+              </div>
+              <div className="p-6">
+                <MarketCard tab={marketTab} onTab={setMarketTab} onTrade={setTradeTarget} />
+              </div>
+            </section>
+          )}
           {section === 'investors' && (
             investor || investorLoading ? (() => {
               const p = investor?.profile;
@@ -1798,6 +1817,14 @@ export default function Admin() {
         </main>
         <footer className="py-6 text-center text-xs text-slate-400">BVRM Investissement — console d’administration</footer>
       </div>
+
+      <TradeDialog
+        key={tradeTarget?.code ?? 'none'}
+        open={!!tradeTarget}
+        instrument={tradeTarget}
+        onOpenChange={o => { if (!o) setTradeTarget(null); }}
+        onSuccess={m => { setMessageType('ok'); setMessage(m); void load(); }}
+      />
 
       <Dialog.Root open={confirmLogout} onOpenChange={o => { if (!o) setConfirmLogout(false); }}>
         <Dialog.Portal>
