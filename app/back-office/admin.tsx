@@ -192,12 +192,14 @@ export default function Admin() {
   const [addAdminError, setAddAdminError] = useState('');
 
   useEffect(() => {
-    if (section !== 'market' || marketData) return;
+    if (section !== 'market') return;
+    let actif = true;
     fetch('/api/marche', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : Promise.reject(Error('indisponible'))))
-      .then(setMarketData)
+      .then(d => { if (actif) setMarketData(d); })
       .catch(() => null);
-  }, [section, marketData]);
+    return () => { actif = false; };
+  }, [section]);
   const saveQuote = useCallback(async (input: QuoteInput) => {
     const r = await fetch('/api/back-office', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

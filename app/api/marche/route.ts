@@ -3,7 +3,9 @@ import { bonds, indices, stocks, sessionDate } from '../../data';
 
 export const dynamic = 'force-dynamic';
 
-const headers = { 'Cache-Control': 'public, max-age=0, must-revalidate' };
+// no-store : les cotations changent à chaque enregistrement admin, il ne faut
+// jamais servir une copie en cache (navigateur ou CDN).
+const headers = { 'Cache-Control': 'no-store' };
 
 type QuoteRow = {
   code: string;
@@ -29,7 +31,7 @@ async function marketFromDatabase() {
     const { rows: rawRows } = await client.query(`
       select i.code, i.name, i.kind, lq.price, lq.variation_pct, lq.quoted_at,
              c.name as country, s.name as sector,
-             bt.coupon_rate, bt.maturity_date
+             bt.coupon_rate, to_char(bt.maturity_date, 'YYYY-MM-DD') as maturity_date
         from bvrm.instrument i
         join bvrm.instrument_last_quote lq on lq.instrument_id = i.id
         left join bvrm.country c on c.code = i.country_code

@@ -171,10 +171,12 @@ function EditablePrice({
       <button
         onClick={save}
         disabled={state === "busy"}
-        className={`flex size-[20px] cursor-pointer items-center justify-center rounded-[4px] border text-[#8b9bad] hover:bg-[#0a2f5c] hover:text-white focus-ring disabled:cursor-not-allowed disabled:opacity-40 ${state === "ok" ? "border-[#c8ecd7] bg-[#e7f6ee] text-[#157347]" : "border-[#e4eaf0]"}`}
-        aria-label="Enregistrer"
+        title="Enregistrer la modification"
+        className={`flex h-[26px] shrink-0 cursor-pointer items-center gap-1 rounded-[6px] px-2.5 text-[9px] font-bold uppercase tracking-[0.5px] text-white shadow-[0_2px_6px_#0a2f5c33] focus-ring disabled:cursor-not-allowed disabled:opacity-40 ${state === "ok" ? "bg-[#157347]" : "bg-[#c9a227] hover:bg-[#0a2f5c]"}`}
+        aria-label="Enregistrer la modification"
       >
-        {state === "ok" ? <Check size={12} /> : <ArrowRight size={12} />}
+        {state === "ok" ? <Check size={13} /> : <ArrowRight size={13} />}
+        {state === "ok" ? "Enregistré" : "OK"}
       </button>
     </span>
   );
@@ -372,7 +374,7 @@ function StocksPanel({
         </small>
         {expandable && (
           <button
-            className="flex bg-green-700 text-white cursor-pointer items-center gap-2.5 text-[9px] font-bold text-[#0a2f5c] focus-ring max-[760px]:whitespace-nowrap max-[760px]:gap-[5px]"
+            className="flex cursor-pointer items-center gap-2.5 rounded-md bg-green-700 px-2.5 py-1.5 text-[9px] font-bold text-white focus-ring max-[760px]:whitespace-nowrap max-[760px]:gap-[5px]"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? "Réduire la liste" : "Voir toutes les valeurs"}{" "}
