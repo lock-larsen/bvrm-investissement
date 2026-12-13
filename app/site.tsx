@@ -10,6 +10,7 @@ import {
   Spark,
   TradeDialog,
   trend,
+  type MarketSnapshot,
   type TradeTarget,
 } from "./market-tables";
 import {
@@ -252,7 +253,16 @@ export default function Site({
     [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null),
     [notice, setNotice] = useState(""),
     [faq, setFaq] = useState(-1),
-    [sessionName, setSessionName] = useState("");
+    [sessionName, setSessionName] = useState(""),
+    [marketData, setMarketData] = useState<MarketSnapshot | null>(null);
+  // Cotations en direct depuis la base (bvrm.instrument_last_quote) ;
+  // sans réponse, les tableaux gardent la séance statique.
+  useEffect(() => {
+    fetch("/api/marche")
+      .then((r) => (r.ok ? r.json() : Promise.reject(Error("indisponible"))))
+      .then(setMarketData)
+      .catch(() => null);
+  }, []);
   useEffect(() => {
     const clock = () =>
       setTime(
@@ -374,7 +384,7 @@ export default function Site({
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   function openTrade(t: TradeTarget) {
-    const s = stocks.find((x) => x.code === t.code);
+    const s = (marketData?.stocks ?? stocks).find((x) => x.code === t.code);
     setSelected(s || ({ ...composite, ...t, change: 0 } as Stock));
     setTradeTarget(t);
   }
@@ -404,6 +414,7 @@ export default function Site({
         }}
         expandable={page !== "Cotations"}
         dataReveal
+        data={marketData ?? undefined}
         className={`${revealClass} overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]`}
       />
     </section>
@@ -1214,6 +1225,7 @@ export default function Site({
                 tab="Obligations"
                 onTab={(t) => nav(t === "Actions" ? "Cotations" : t)}
                 onTrade={openTrade}
+                data={marketData ?? undefined}
                 className="mt-[30px] overflow-hidden rounded-xl border border-[#e4eaf1] shadow-[0_4px_25px_#0a2f5c03]"
               />
               <p className={mutedClass}>

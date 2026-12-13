@@ -34,7 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { stocks, bonds, fmt } from '../data';
-import { MarketCard, TradeDialog, type MarketTab, type TradeTarget } from '../market-tables';
+import { MarketCard, TradeDialog, type MarketSnapshot, type MarketTab, type TradeTarget } from '../market-tables';
 import { Button } from '../../components/ui/button';
 import { CountNumber } from '../../components/count-number';
 import { RefreshButton } from '../../components/refresh-button';
@@ -352,6 +352,14 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
   const [opModal, setOpModal] = useState<Row | null>(null);
   const [orderModal, setOrderModal] = useState<Row | null>(null);
   const [marketTab, setMarketTab] = useState<MarketTab>('Actions');
+  const [marketData, setMarketData] = useState<MarketSnapshot | null>(null);
+  // Mêmes cotations que les pages publiques : lecture directe de la base.
+  useEffect(() => {
+    fetch('/api/marche')
+      .then(r => (r.ok ? r.json() : Promise.reject(Error('indisponible'))))
+      .then(setMarketData)
+      .catch(() => null);
+  }, []);
   const [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null);
   const [docModal, setDocModal] = useState<Row | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -870,7 +878,7 @@ export default function Dashboard({ instrument }: { instrument?: string }) {
               <p className={`mt-2 ${sub}`}>Les mêmes cotations que les pages publiques du site : choisissez une valeur, action ou obligation, et transmettez votre ordre.</p>
             </div>
             <div className="px-6 pb-6">
-              <MarketCard tab={marketTab} onTab={setMarketTab} onTrade={setTradeTarget} />
+              <MarketCard tab={marketTab} onTab={setMarketTab} onTrade={setTradeTarget} data={marketData ?? undefined} />
             </div>
           </section>
           
