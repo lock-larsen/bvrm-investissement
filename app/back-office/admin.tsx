@@ -9,7 +9,7 @@ import {
   Users, Wallet, X,
 } from 'lucide-react';
 import { fmt, indices, stocks, variation } from '../data';
-import { MarketCard, TradeDialog, type MarketSnapshot, type MarketTab, type QuoteInput, type TradeTarget } from '../market-tables';
+import { MarketCard, type MarketSnapshot, type MarketTab, type QuoteInput } from '../market-tables';
 import { authRequest } from '../account-client';
 import { countries, isStrongPassword } from '../../lib/onboarding';
 import { RefreshButton } from '../../components/refresh-button';
@@ -168,7 +168,6 @@ export default function Admin() {
   const [investorLoading, setInvestorLoading] = useState(false);
   const [orderFilters, setOrderFilters] = useState<OrderFilters>(emptyOrderFilters);
   const [marketTab, setMarketTab] = useState<MarketTab>('Actions');
-  const [tradeTarget, setTradeTarget] = useState<TradeTarget | null>(null);
   const [marketData, setMarketData] = useState<MarketSnapshot | null>(null);
   const [investorQuery, setInvestorQuery] = useState('');
   const [section, setSection] = useState<SectionId>('overview');
@@ -1415,18 +1414,18 @@ export default function Admin() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef2f7] px-6 py-5">
                 <div>
                   <small className="mb-1 block text-[9px] font-bold uppercase tracking-[1.6px] text-[#a4862a]">Salle de marché</small>
-                  <h2 className="text-[22px] font-bold text-[#0a2f5c]">Négociation directe</h2>
-                  <p className="mt-0.5 text-xs text-slate-400">Achetez et vendez actions et obligations exactement comme sur les pages Cotations et Obligations du site.</p>
+                  <h2 className="text-[22px] font-bold text-[#0a2f5c]">Gestion des cotations</h2>
+                  <p className="mt-0.5 text-xs text-slate-400">Modifiez les cotations des actions et obligations et les cours de clôture officiels des indices. Les achats et ventes restent du ressort des investisseurs.</p>
                 </div>
               </div>
               <div className="p-6">
                 <MarketCard
                   tab={marketTab}
                   onTab={setMarketTab}
-                  onTrade={setTradeTarget}
                   data={marketData ?? undefined}
                   showIndices
                   editable
+                  showTrade={false}
                   onSaveQuote={saveQuote}
                 />
               </div>
@@ -1854,14 +1853,6 @@ export default function Admin() {
         </main>
         <footer className="py-6 text-center text-xs text-slate-400">BVRM Investissement — console d’administration</footer>
       </div>
-
-      <TradeDialog
-        key={tradeTarget?.code ?? 'none'}
-        open={!!tradeTarget}
-        instrument={tradeTarget}
-        onOpenChange={o => { if (!o) setTradeTarget(null); }}
-        onSuccess={m => { setMessageType('ok'); setMessage(m); void load(); }}
-      />
 
       <Dialog.Root open={confirmLogout} onOpenChange={o => { if (!o) setConfirmLogout(false); }}>
         <Dialog.Portal>

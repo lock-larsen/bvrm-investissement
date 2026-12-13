@@ -194,13 +194,15 @@ function StocksPanel({
   stockList,
   editable = false,
   onSaveQuote,
+  showTrade = true,
 }: {
-  onTrade: (t: TradeTarget) => void;
+  onTrade?: (t: TradeTarget) => void;
   onSelectStock?: (s: Stock) => void;
   expandable: boolean;
   stockList?: Stock[];
   editable?: boolean;
   onSaveQuote?: (input: QuoteInput) => Promise<void>;
+  showTrade?: boolean;
 }) {
   const [tick, setTick] = useState(0);
   const [query, setQuery] = useState("");
@@ -267,7 +269,7 @@ function StocksPanel({
               <th className={thClass}>VARIATION</th>
               <th className={thClass}>POINTS</th>
               <th className={thClass}>7 DERNIERS JOURS</th>
-              <th className={thClass} />
+              {showTrade && <th className={thClass} />}
             </tr>
           </thead>
           <tbody>
@@ -350,15 +352,17 @@ function StocksPanel({
                 <td className={tdClass}>
                   <Spark up={s.change >= 0} className="h-[25px] w-[75px]" />
                 </td>
-                <td className={tdClass}>
-                  <button
-                    className="flex size-[25px] cursor-pointer items-center justify-center rounded-[5px] border border-[#e4eaf0] text-[#8b9bad] hover:bg-[#0a2f5c] hover:text-white focus-ring"
-                    onClick={() => onTrade(s)}
-                    aria-label={"Acheter " + s.name}
-                  >
-                    <Plus size={16} />
-                  </button>
-                </td>
+                {showTrade && onTrade && (
+                  <td className={tdClass}>
+                    <button
+                      className="flex size-[25px] cursor-pointer items-center justify-center rounded-[5px] border border-[#e4eaf0] text-[#8b9bad] hover:bg-[#0a2f5c] hover:text-white focus-ring"
+                      onClick={() => onTrade(s)}
+                      aria-label={"Acheter " + s.name}
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -392,11 +396,13 @@ function BondsPanel({
   bondList,
   editable = false,
   onSaveQuote,
+  showTrade = true,
 }: {
-  onTrade: (t: TradeTarget) => void;
+  onTrade?: (t: TradeTarget) => void;
   bondList?: Bond[];
   editable?: boolean;
   onSaveQuote?: (input: QuoteInput) => Promise<void>;
+  showTrade?: boolean;
 }) {
   const list = bondList ?? bonds;
   return (
@@ -410,7 +416,7 @@ function BondsPanel({
               "TAUX NOMINAL",
               "PRIX",
               "RENDEMENT INDICATIF",
-              "",
+              ...(showTrade ? [""] : []),
             ].map((x, i) => (
               <th key={i} className={i === 0 ? thFirstClass : thClass}>
                 {x}
@@ -443,15 +449,17 @@ function BondsPanel({
                 )}
               </td>
               <td className={tdClass}>—</td>
-              <td className={tdClass}>
-                <Button
-                  onClick={() =>
-                    onTrade({ name: b.name, code: b.code, price: b.price })
-                  }
-                >
-                  Investir <ArrowUpRight size={15} />
-                </Button>
-              </td>
+              {showTrade && onTrade && (
+                <td className={tdClass}>
+                  <Button
+                    onClick={() =>
+                      onTrade({ name: b.name, code: b.code, price: b.price })
+                    }
+                  >
+                    Investir <ArrowUpRight size={15} />
+                  </Button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -547,18 +555,20 @@ export function MarketCard({
   dataReveal = false,
   showIndices = false,
   editable = false,
+  showTrade = true,
   data,
   onSaveQuote,
 }: {
   tab: MarketTab;
   onTab: (t: MarketTab) => void;
-  onTrade: (t: TradeTarget) => void;
+  onTrade?: (t: TradeTarget) => void;
   onSelectStock?: (s: Stock) => void;
   expandable?: boolean;
   className?: string;
   dataReveal?: boolean;
   showIndices?: boolean;
   editable?: boolean;
+  showTrade?: boolean;
   data?: MarketSnapshot;
   onSaveQuote?: (input: QuoteInput) => Promise<void>;
 }) {
@@ -573,6 +583,7 @@ export function MarketCard({
           stockList={data?.stocks}
           editable={editable}
           onSaveQuote={onSaveQuote}
+          showTrade={showTrade}
         />
       ) : tab === "Indices" ? (
         <IndicesPanel
@@ -586,6 +597,7 @@ export function MarketCard({
           bondList={data?.bonds}
           editable={editable}
           onSaveQuote={onSaveQuote}
+          showTrade={showTrade}
         />
       )}
     </div>
