@@ -1,14 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Plus, Search, X } from "lucide-react";
 import {
   bonds,
   indices,
@@ -147,8 +140,7 @@ function EditablePrice({
   useEffect(() => setDraft(String(value)), [value]);
   async function save() {
     const n = Number(draft);
-    if (!Number.isFinite(n) || n <= 0 || n > 100000000)
-      return;
+    if (!Number.isFinite(n) || n <= 0 || n > 100000000) return;
     setState("busy");
     try {
       await onSave(n);
@@ -172,7 +164,9 @@ function EditablePrice({
         aria-label={suffix || "Valeur"}
       />
       {suffix && (
-        <small className="text-[7px] font-normal text-[#9aa4b0]">{suffix}</small>
+        <small className="text-[7px] font-normal text-[#9aa4b0]">
+          {suffix}
+        </small>
       )}
       <button
         onClick={save}
@@ -378,7 +372,7 @@ function StocksPanel({
         </small>
         {expandable && (
           <button
-            className="flex cursor-pointer items-center gap-2.5 text-[9px] font-bold text-[#0a2f5c] focus-ring max-[760px]:whitespace-nowrap max-[760px]:gap-[5px]"
+            className="flex bg-green-700 text-white cursor-pointer items-center gap-2.5 text-[9px] font-bold text-[#0a2f5c] focus-ring max-[760px]:whitespace-nowrap max-[760px]:gap-[5px]"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? "Réduire la liste" : "Voir toutes les valeurs"}{" "}
@@ -618,8 +612,9 @@ export function TradeDialog({
   const [error, setError] = useState("");
   const orderRequest = useRef<{ signature: string; id: string } | null>(null);
   const total =
-    (orderType === "À cours limité" && limit ? limit : instrument?.price ?? 0) *
-    qty;
+    (orderType === "À cours limité" && limit
+      ? limit
+      : (instrument?.price ?? 0)) * qty;
   const fees = total * 0.013;
   useEffect(() => {
     if (!open) return;
@@ -647,7 +642,11 @@ export function TradeDialog({
       const response = await fetch("/api/investisseur", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "order", ...order, requestId: orderRequest.current.id }),
+        body: JSON.stringify({
+          action: "order",
+          ...order,
+          requestId: orderRequest.current.id,
+        }),
       });
       if (response.status === 401) {
         window.location.assign(
@@ -662,7 +661,10 @@ export function TradeDialog({
       }
       orderRequest.current = null;
       onOpenChange(false);
-      onSuccess?.("Ordre enregistré. Consultez 'Mon espace' → Ordres.", instrument);
+      onSuccess?.(
+        "Ordre enregistré. Consultez 'Mon espace' → Ordres.",
+        instrument,
+      );
     } catch {
       setError(
         "Impossible de confirmer l’ordre. Réessayez sans modifier les paramètres.",
@@ -762,7 +764,9 @@ export function TradeDialog({
           <Button
             className="mt-[14px] w-full"
             disabled={
-              orderBusy || !qty || (orderType === "À cours limité" && limit <= 0)
+              orderBusy ||
+              !qty ||
+              (orderType === "À cours limité" && limit <= 0)
             }
             onClick={submitOrder}
           >
